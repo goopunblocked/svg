@@ -9812,7 +9812,7 @@ function closeConnection() {
   $('browserConnection').setAttribute('aria-expanded','false');
 }
 function openConnection() {
-  const choices=new Map([[settings.wisp,'Current'],[defaults.wisp,'NoSW default'],['wss://wisp.mercurywork.shop/','Mercury Workshop demo']]);
+  const choices=new Map([[settings.wisp,'Current'],[defaults.wisp,'Goop\'s Wisp'],['wss://wisp.mercurywork.shop/','Mercury Workshop demo']]);
   relayList.replaceChildren();
   for(const [url,label] of choices) {
     const option=document.createElement('option');
