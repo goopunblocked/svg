@@ -9198,7 +9198,7 @@ html body .toast{background:var(--s3)!important;border:1px solid var(--line2)!im
 <option value="wss://fern.best/wisp/">Fern — community listed (unverified)</option>
 <option value="wss://eu-central.wisp.q13x.com/">Q13X EU — community listed (unverified)</option>
 <option value="local">Local Wisp server</option>
-<option value="custom">Custom Wisp server</option></select><label for="customWisp">Custom Wisp WebSocket URL (wss://...)</label><input id="customWisp" placeholder="wss://your-server.example/wisp/" type="url"><div class="launch-actions"><button class="btn primary" id="applyWisp">Apply proxy server</button><button class="btn" id="testWisp">Test socket</button></div><p id="proxyModeNote" class="muted" style="margin-top:12px">The selected transport connects through the Wisp server when you open a web page in Goop.</p><div class="muted" id="wispStatus" role="status">Test socket checks whether the selected server accepts a WebSocket connection.</div><label class="checkrow"><input checked id="preferProxy" type="checkbox"> Use NoSW for browser navigation</label></div><div class="settinggroup"><h3>Game sources</h3><label for="gameHost">Game files hosting base URL</label><input id="gameHost" placeholder="https://your-game-host.example/" type="url"><p class="muted">Optional custom host for your game files. By default, Goop loads community game files from public mirrors; availability varies by game.</p></div><div class="settinggroup"><h3>Media &amp; Roblox backends</h3><p class="muted">These projects must be hosted as running services. Enter your deployed HTTPS server URLs below.</p><label for="moviesBase">Movies API URL</label><input id="moviesBase" placeholder="https://movies.your-domain.example/"><label for="musicBase">Music API URL</label><input id="musicBase" placeholder="https://music.your-domain.example/"><label for="mangaBase">Manga API URL</label><input id="mangaBase" placeholder="https://manga.your-domain.example/"><label for="bloxBase">GoopBlox server URL (optional — owner configured)</label><input id="bloxBase" placeholder="https://blox.your-domain.example/"> <label for="mangaSource">Manga source</label><select id="mangaSource"><option value="mangadex">MangaDex</option><option value="pill">MangaPill</option></select></div><div class="settinggroup"><h3>Your data</h3><button class="btn" id="exportSettings">Export settings &amp; bookmarks</button> <label>Import bookmarks from a Goop backup<input id="importBookmarks" type="file" accept=".json,application/json"></label><button class="btn" id="clearData">Reset Goop settings</button><p class="muted">Settings and bookmarks are stored in this browser using localStorage.</p><p id="importStatus" role="status"></p></div><details class="settinggroup"><summary>Chat connection</summary><p>Use this origin in the chat backend’s allowed origins when setting up this Goop site.</p><label for="appsOrigin">Goop content origin</label><input class="field" id="appsOrigin" readonly></details></section>
+<option value="custom">Custom Wisp server</option></select><label for="customWisp">Custom Wisp WebSocket URL (wss://...)</label><input id="customWisp" placeholder="wss://your-server.example/wisp/" type="url"><div class="launch-actions"><button class="btn primary" id="applyWisp">Apply proxy server</button><button class="btn" id="testWisp">Test socket</button></div><p id="proxyModeNote" class="muted" style="margin-top:12px">The selected transport connects through the Wisp server when you open a web page in Goop.</p><div class="muted" id="wispStatus" role="status">Test socket checks whether the selected server accepts a WebSocket connection.</div><label class="checkrow"><input checked id="preferProxy" type="checkbox"> Use the Goop browser for web pages</label></div><div class="settinggroup"><h3>Game sources</h3><label for="gameHost">Game files hosting base URL</label><input id="gameHost" placeholder="https://your-game-host.example/" type="url"><p class="muted">Optional custom host for your game files. By default, Goop loads community game files from public mirrors; availability varies by game.</p></div><div class="settinggroup"><h3>Media &amp; Roblox backends</h3><p class="muted">These projects must be hosted as running services. Enter your deployed HTTPS server URLs below.</p><label for="moviesBase">Movies API URL</label><input id="moviesBase" placeholder="https://movies.your-domain.example/"><label for="musicBase">Music API URL</label><input id="musicBase" placeholder="https://music.your-domain.example/"><label for="mangaBase">Manga API URL</label><input id="mangaBase" placeholder="https://manga.your-domain.example/"><label for="bloxBase">GoopBlox server URL (optional — owner configured)</label><input id="bloxBase" placeholder="https://blox.your-domain.example/"> <label for="mangaSource">Manga source</label><select id="mangaSource"><option value="mangadex">MangaDex</option><option value="pill">MangaPill</option></select></div><div class="settinggroup"><h3>Your data</h3><button class="btn" id="exportSettings">Export settings &amp; bookmarks</button> <label>Import bookmarks from a Goop backup<input id="importBookmarks" type="file" accept=".json,application/json"></label><button class="btn" id="clearData">Reset Goop settings</button><p class="muted">Settings and bookmarks are stored in this browser using localStorage.</p><p id="importStatus" role="status"></p></div><details class="settinggroup"><summary>Chat connection</summary><p>Use this origin in the chat backend’s allowed origins when setting up this Goop site.</p><label for="appsOrigin">Goop content origin</label><input class="field" id="appsOrigin" readonly></details></section>
 <div class="toast hidden" id="toast" role="status"></div></div>
 
 
@@ -9755,7 +9755,7 @@ function loadPage(url) {
   if (goopYouTube.isSignIn(url,currentUrl)) { accountUnavailable(); return; }
   if (!browserFrame) $('browserStage').replaceChildren();
   lastError=''; syncAddress(url); controls(); navigationNumber++;
-  if(!settings.preferProxy){stopBrowser();webNotice('Web browsing is turned off. Enable “Use NoSW for browser navigation” in Settings to continue.');return;}
+  if(!settings.preferProxy){stopBrowser();webNotice('Web browsing is turned off. Enable “Use the Goop browser for web pages” in Settings to continue.');return;}
   try {wispAddress(settings.wisp,legacy ? 'epoxy' : settings.transport);} catch(error){stopBrowser();webNotice(error.message);return;}
   webNotice('Loading ' + new URL(url).hostname + '…');
   if (connected) { sendAddress(); return; }
@@ -9888,7 +9888,7 @@ function goopBrowserPermissions(){
 function goopBrowsingMessage(){
  const p=goopBrowserPermissions();
  if(!p.storage)return 'JavaScript active · browser site storage blocked (sessions may reset)';
- if(!p.firstPartyCookie)return 'JavaScript active · site cookies restricted; NoSW may still use its own storage';
+ if(!p.firstPartyCookie)return 'JavaScript active · site cookies restricted; the Goop browser may still use its own storage';
  return 'JavaScript active · site storage and first-party cookies available';
 }
 function localWisp() {
@@ -11884,7 +11884,7 @@ function select(next){
 }
 async function reloadHome(){
   const who=sessionVersion,h=await api('home');if(who!==sessionVersion || !token)return;
-  home=h;user=h.user;user.admin=!!visit && !!user.admin;if(!user.admin)visit='';$('self').textContent='@'+user.handle+(user.admin&&user.rank?' · '+user.rank:'');applyStaffTools();
+  home=h;user=h.user;user.admin=!!visit && !!user.admin;if(!user.admin)visit='';$('self').textContent='@'+user.handle+(user.admin&&user.rank?' · '+user.rank:'');applyStaffTools();syncComposeTools();
   if(!selection || (selection.type==='dm'&&!home.dms.some(d=>d.id===selection.id))){
     select({...home.rooms.find(r=>r.id==='general'),type:'text'});
   }else if(selection.type==='text'){
@@ -11918,7 +11918,7 @@ async function refreshMessages(){
         row.append(button('Moderate',()=>moderateMembers({id:m.uid,name:m.handle?'@'+m.handle:m.label})));
       if(m.invite){
         const card=node('div',undefined,'gameActions');card.append(node('strong',m.invite.name),button(m.invite.roomUrl?'Join game':'Play game',()=>window.goopOpenInvite(m.invite)));row.append(card);
-      }else row.append(node('p',m.text));return row;
+      }else{if(m.text)row.append(node('p',m.text));if(m.image)row.append(chatImage(m.id));}return row;
     });
     log.replaceChildren(...(nodes.length?nodes:[node('p','No messages yet.','empty')]));if(follow)log.scrollTop=log.scrollHeight;
   }catch(e){if(v===version){if(e.status===404)nextHome=0;$('connection').textContent=e.message;}}
@@ -11945,6 +11945,76 @@ signal.addEventListener('abort',()=>{endVisit();voice.leave();signedOut();},{onc
 window.addEventListener('pageshow',event=>{
   if(event.persisted){timer=setInterval(()=>void tick(),2500);void tick(true);}
 },{signal});
+// ---------- Emoji and pictures ----------
+{
+  const style=document.createElement('style');
+  style.textContent='#bottom{position:relative}.composeTool{font-size:1.1rem;line-height:1;padding:6px 8px;border-radius:8px;align-self:stretch}'
+    +'.emojiBox{position:absolute;bottom:100%;left:12px;display:grid;grid-template-columns:repeat(8,2.2em);gap:2px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:5}'
+    +'.emojiBox[hidden]{display:none}.emojiBox button{font-size:1.2rem;line-height:1;padding:4px;border:0;background:transparent;border-radius:6px;cursor:pointer}.emojiBox button:hover{background:var(--line)}'
+    +'.chatImage{display:block;max-width:min(100%,360px);max-height:320px;margin-top:6px;border-radius:8px;object-fit:contain;background:rgba(0,0,0,.2)}';
+  document.head.append(style);
+}
+const emojiChoices='😀 😂 🤣 😊 😍 😎 🤔 😅 😭 😡 😳 🙃 😬 🥳 🤯 😴 👍 👎 👏 🙏 👀 💀 🔥 💯 ❤️ 🎉 🎮 🕹️ ✅ ❌ ⭐ 🍕'.split(' ');
+const emojiButton=node('button','😀','composeTool');emojiButton.type='button';emojiButton.title='Emoji';emojiButton.setAttribute('aria-label','Emoji');
+const emojiBox=node('div',undefined,'emojiBox');emojiBox.hidden=true;
+function insertText(value){
+  const box=$('text'),start=box.selectionStart??box.value.length,end=box.selectionEnd??start;
+  box.value=box.value.slice(0,start)+value+box.value.slice(end);
+  box.selectionStart=box.selectionEnd=start+value.length;box.focus();
+}
+for(const emoji of emojiChoices){const b=node('button',emoji);b.type='button';b.onclick=()=>{insertText(emoji);emojiBox.hidden=true;};emojiBox.append(b);}
+emojiButton.onclick=()=>{emojiBox.hidden=!emojiBox.hidden;};
+document.addEventListener('pointerdown',e=>{if(!emojiBox.hidden&&!emojiBox.contains(e.target)&&e.target!==emojiButton)emojiBox.hidden=true;},{signal});
+const pictureButton=node('button','🖼️','composeTool');pictureButton.type='button';pictureButton.title='Send a picture';pictureButton.setAttribute('aria-label','Send a picture');pictureButton.hidden=true;
+const picturePicker=node('input');picturePicker.type='file';picturePicker.accept='image/png,image/jpeg,image/webp,image/gif';picturePicker.hidden=true;
+$('compose').insertBefore(emojiButton,$('send'));$('compose').insertBefore(pictureButton,$('send'));$('compose').append(picturePicker);
+$('bottom').append(emojiBox);
+function syncComposeTools(){pictureButton.hidden=!(home?.myPerms||[]).includes('images');}
+const readData=blob=>new Promise((done,fail)=>{const r=new FileReader();r.onload=()=>done(r.result);r.onerror=()=>fail(Error('Could not read that picture.'));r.readAsDataURL(blob);});
+// Shrink pictures on this device so they stay small (the server accepts up to 400 KB).
+async function shrinkPicture(file){
+  const limit=380000;
+  if(file.type==='image/gif'&&file.size<=limit)return readData(file);
+  let bitmap;
+  try{bitmap=await createImageBitmap(file);}catch{throw Error('That file is not a picture Goop can send.');}
+  let scale=Math.min(1,1280/Math.max(bitmap.width,bitmap.height));
+  for(let attempt=0;attempt<6;attempt++){
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+    canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+    for(const quality of [0.82,0.68,0.5]){
+      let blob=await new Promise(done=>canvas.toBlob(done,'image/webp',quality));
+      if(!blob||blob.type!=='image/webp')blob=await new Promise(done=>canvas.toBlob(done,'image/jpeg',quality));
+      if(blob&&blob.size<=limit)return readData(blob);
+    }
+    scale*=0.7;
+  }
+  throw Error('That picture is too large to send.');
+}
+pictureButton.onclick=()=>picturePicker.click();
+picturePicker.onchange=async()=>{
+  const file=picturePicker.files[0];picturePicker.value='';
+  const room=selection?.id,v=version;
+  if(!file||!room||busy||$('compose').hidden)return;
+  busy=true;$('send').disabled=pictureButton.disabled=true;errorText('notice','');
+  $('connection').textContent='Sending picture…';
+  try{
+    const image=await shrinkPicture(file),caption=$('text').value.trim();
+    await api('messages/'+room,{...(caption?{text:caption}:{}),image,nonce:crypto.randomUUID()});
+    if(v===version){if($('text').value.trim()===caption)$('text').value='';await refreshMessages();}
+  }catch(err){if(v===version)feedback(err.message);}
+  finally{busy=false;$('send').disabled=pictureButton.disabled=false;}
+};
+const pictureCache=new Map();
+function chatImage(id){
+  const img=node('img',undefined,'chatImage');img.alt='Picture';img.loading='lazy';
+  if(!pictureCache.has(id)){
+    if(pictureCache.size>80)pictureCache.delete(pictureCache.keys().next().value);
+    pictureCache.set(id,api('image/'+id).then(r=>r.src));
+  }
+  pictureCache.get(id).then(src=>{img.src=src;},()=>{pictureCache.delete(id);img.alt='Picture unavailable';});
+  return img;
+}
 $('compose').onsubmit=async e=>{
   e.preventDefault();const text=$('text').value.trim(),room=selection?.id,v=version;
   if(!room || !text || busy || $('compose').hidden)return;
@@ -12063,15 +12133,17 @@ async function moderateMembers(target){
 }
 async function manageRoles(){
   const wrap=dialog('Manage roles');
-  const {roles}=await api('roles');
+  const {roles,permissions={}}=await api('roles');
   if(!$('tools').open || $('toolTitle').textContent!=='Manage roles' || !user?.admin)return;
-  let roleSelect;
+  let roleSelect,permRole;
   actionForm(wrap,'Create role',f=>{
     const name=field(f,'New role name');name.required=true;name.maxLength=32;
     return async()=>{
       const role=await api('roles',{name:name.value.trim()});
       roleSelect.add(new Option(role.name,role.id));roleSelect.value=role.id;
       roleSelect.form.hidden=false;name.value='';feedback('Created '+role.name+'.');
+      roles.push({id:role.id,name:role.name,perms:[]});
+      if(permRole){permRole.add(new Option(role.name,role.id));permRole.form.hidden=!Object.keys(permissions).length;}
     };
   });
   actionForm(wrap,'Save assignment',f=>{
@@ -12085,6 +12157,26 @@ async function manageRoles(){
       const result=await api('member-role',{handle:member.value.trim(),role:roleSelect.value,assigned});
       feedback('@'+result.handle+(assigned?' now has the role ':' no longer has the role ')+result.role+'.');
       if(result.handle===user?.handle)await reloadHome();
+    };
+  });
+  // Permissions belong to roles: everyone with the role gets them.
+  actionForm(wrap,'Save permissions',f=>{
+    f.className='permissionForm';f.hidden=roles.length===0||!Object.keys(permissions).length;
+    permRole=field(f,'Role','select');
+    for(const role of roles)permRole.add(new Option(role.name,role.id));
+    const box=node('fieldset');box.append(node('legend','This role can'));
+    const checks=Object.entries(permissions).map(([key,label])=>{
+      const row=node('label',undefined,'lockChoice'),check=node('input');
+      check.type='checkbox';check.value=key;row.append(check,document.createTextNode(' '+label));box.append(row);return check;
+    });
+    f.append(box);
+    const sync=()=>{const role=roles.find(r=>r.id===permRole.value);for(const c of checks)c.checked=!!role?.perms?.includes(c.value);};
+    permRole.onchange=sync;sync();
+    return async()=>{
+      const result=await api('role-perms',{role:permRole.value,perms:checks.filter(c=>c.checked).map(c=>c.value)});
+      const role=roles.find(r=>r.id===permRole.value);if(role)role.perms=result.perms;
+      feedback(result.role+(result.perms.length?' can now: '+result.perms.map(p=>permissions[p]).join(', '):' has no extra permissions')+'.');
+      await reloadHome();
     };
   });
 }

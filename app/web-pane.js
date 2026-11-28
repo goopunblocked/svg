@@ -84,7 +84,7 @@ function loadPage(url) {
   if (goopYouTube.isSignIn(url,currentUrl)) { showYouTubeSignIn(goopYouTube.video(url) || lastVideo); return; }
   if (!browserFrame) $('browserStage').replaceChildren();
   lastError=''; syncAddress(url); controls(); navigationNumber++;
-  if(!settings.preferProxy){stopBrowser();webNotice('Web browsing is turned off. Enable “Use NoSW for browser navigation” in Settings to continue.');return;}
+  if(!settings.preferProxy){stopBrowser();webNotice('Web browsing is turned off. Enable “Use the Goop browser for web pages” in Settings to continue.');return;}
   try {wispAddress(settings.wisp,legacy ? 'epoxy' : settings.transport);} catch(error){stopBrowser();webNotice(error.message);return;}
   webNotice('Loading ' + new URL(url).hostname + '…');
   if (connected) { sendAddress(); return; }
