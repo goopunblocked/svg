@@ -11589,7 +11589,49 @@ el('composer').onsubmit = async event => {
 describe();
 void prepareSaved();
 
-signal.addEventListener('abort',()=>{ if(job)job.abort(); else if(runtime)void runtime.exit().catch(()=>{}); },{once:true});
+// ---------- Goop AI for chat ----------
+// Chat asks questions through this page's engine (same model, cache and graphics chip), without the
+// AI page's conversation. If chat started a hidden copy of this page and the real one opens, the
+// real one takes over.
+const hiddenCopy = root.hasAttribute('data-goop-hidden-ai');
+if (!hiddenCopy && window.goopHiddenAI) { window.goopHiddenAI.stop(); window.goopHiddenAI = null; }
+async function askForChat(question, onText) {
+  if (job) throw Error('Goop AI is busy answering on the AI page. Try again when it finishes.');
+  const controller = new AbortController();
+  job = controller; controls(true);
+  try {
+    const model = selected();
+    await load(model, controller.signal);
+    const messages = [{ role: 'system', content: 'You are Goop AI, answering a question in the Goop chat. Answer in at most four sentences.' },
+      { role: 'user', content: question }];
+    let text = '';
+    if (runtime.kind === 'gpu') {
+      let timer;
+      const quiet = work => Promise.race([work, new Promise((_, fail) => { timer = setTimeout(() => fail(Error('The graphics chip stopped responding.')), 45000); })]).finally(() => clearTimeout(timer));
+      const reader = (await quiet(runtime.engine.chat.completions.create({ messages, stream: true, max_tokens: 200, temperature: 0.45 })))[Symbol.asyncIterator]();
+      while (true) {
+        const next = await quiet(reader.next());
+        if (next.done) break;
+        text += next.value.choices[0]?.delta?.content || '';
+        onText?.(text);
+      }
+    } else {
+      text = await runtime.createChatCompletion(messages, {
+        nPredict: 200, sampling: { temp: 0.45 }, useCache: true, abortSignal: controller.signal,
+        onNewToken: (_token, _piece, all) => onText?.(all)
+      });
+    }
+    text = text.trim();
+    if (!text) throw Error('Goop AI did not come up with an answer. Try asking another way.');
+    return { text, model: model.name };
+  } finally {
+    job = null; controls(false);
+    if (!hiddenCopy) status.textContent = 'Ready';
+  }
+}
+window.goopAskAI = askForChat;
+
+signal.addEventListener('abort',()=>{ if(window.goopAskAI===askForChat)window.goopAskAI=null; if(job)job.abort(); else if(runtime)void runtime.exit().catch(()=>{}); },{once:true});
 
 };
 ;
@@ -12008,7 +12050,7 @@ async function tick(force=false){
   try{
     if(force || Date.now()>=nextHome || !home)await reloadHome();
     if(who!==sessionVersion)return;
-    $('connection').textContent='Connected';await refreshMessages();
+    if(!aiThinking)$('connection').textContent='Connected';await refreshMessages();
   }catch(e){if(who===sessionVersion)$('connection').textContent=e.message;}
   finally{polling=false;}
 }
@@ -12048,6 +12090,42 @@ const picturePicker=node('input');picturePicker.type='file';picturePicker.accept
 $('compose').insertBefore(emojiButton,$('send'));$('compose').insertBefore(pictureButton,$('send'));$('compose').append(picturePicker);
 $('bottom').append(emojiBox);
 function syncComposeTools(){pictureButton.hidden=!(home?.myPerms||[]).includes('images');}
+// ---------- Ask Goop AI from chat ----------
+// The answer is written on this device by Goop AI and posted as one message with the question.
+let aiThinking=false;
+const aiButton=node('button','🤖','composeTool');aiButton.type='button';aiButton.title='Ask Goop AI (type your question first)';aiButton.setAttribute('aria-label','Ask Goop AI');
+$('compose').insertBefore(aiButton,$('send'));
+function goopAI(){
+  if(window.goopAskAI)return window.goopAskAI;
+  // Start the AI page's program out of sight, so its engine can answer.
+  const template=document.querySelector('template[data-screen="ai"]');
+  if(!template||!window.goopPrograms?.ai)throw Error('Goop AI is not available in this version of Goop.');
+  const box=document.createElement('div');box.hidden=true;box.setAttribute('data-goop-hidden-ai','');
+  box.append(template.content.cloneNode(true));document.body.append(box);
+  const controller=new AbortController();
+  window.goopHiddenAI={stop(){controller.abort();box.remove();}};
+  window.goopPrograms.ai(box,controller.signal);
+  if(!window.goopAskAI)throw Error('Goop AI could not start.');
+  return window.goopAskAI;
+}
+aiButton.onclick=async()=>{
+  const question=$('text').value.trim(),room=selection?.id,v=version;
+  if(!question){feedback('Type a question first, then press 🤖 to ask Goop AI.');$('text').focus();return;}
+  if(!room||busy||$('compose').hidden)return;
+  busy=aiThinking=true;$('send').disabled=aiButton.disabled=true;errorText('notice','');
+  $('connection').textContent='Goop AI is thinking on this device… The first time, it downloads the model.';
+  try{
+    const ask=goopAI();
+    const answer=await ask(question,text=>{if(v===version)$('connection').textContent='Goop AI: '+text.replace(/\s+/g,' ').slice(-90);});
+    const head='🤖 Goop AI, asked by '+user.label+': '+question.replace(/\s+/g,' ').slice(0,200)+'\n\n';
+    const text=(head+answer.text).slice(0,1200);
+    try{await api('messages/'+room,{text,nonce:crypto.randomUUID(),...replyField(room)});}
+    catch(err){throw err.status===400?Error('Goop AI\'s answer was blocked by the chat filter. Try asking another way.'):err;}
+    if(v===version){if($('text').value.trim()===question)$('text').value='';cancelReply();await refreshMessages();}
+    $('connection').textContent='Connected';
+  }catch(err){if(v===version){$('connection').textContent='Connected';feedback(err.message);}}
+  finally{busy=aiThinking=false;$('send').disabled=aiButton.disabled=false;}
+};
 const readData=blob=>new Promise((done,fail)=>{const r=new FileReader();r.onload=()=>done(r.result);r.onerror=()=>fail(Error('Could not read that picture.'));r.readAsDataURL(blob);});
 // Shrink pictures on this device so they stay small (the server accepts up to 400 KB).
 async function shrinkPicture(file){
