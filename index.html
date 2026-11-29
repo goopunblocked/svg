@@ -11872,6 +11872,8 @@ function applyStaffTools(){
   $('createRoom').hidden=!can('manage');$('manageRoles').hidden=!can('manage');
   $('review').hidden=!can('reports');
   const m=$('moderateMembers');if(m)m.hidden=!(can('timeout')||can('kick')||can('tempBan'));
+  const log=$('modLogButton');if(log)log.hidden=!can('manage');
+  const status=$('serviceStatusButton');if(status)status.hidden=!user?.admin;
 }
 function renderChannelAccess(){
   const isText=selection?.type==='text';
@@ -11889,11 +11891,14 @@ function renderChannelAccess(){
       : mine?'Read-only. Sign in with admin access to post here.':'Read-only. Only @'+selection.lockHandle+also+' can post here.';
   }
   $('compose').hidden=selection?.type==='voice' || !canPost;
+  const slow=isText && selection.slowmode;
+  $('text').placeholder=slow?'Slow mode: one message every '+(slow>=60?slow/60+' minute'+(slow>=120?'s':''):slow+' seconds'):'Write a message';
 }
 function select(next){
   if(selection?.id===next.id)return;
   if(selection){drafts.set(selection.id,$('text').value);voice.leave();}
   selection=next;version++;messageKey=voiceKey='';pending=null;$('messages').replaceChildren();
+  if(typeof replyingTo!=='undefined')cancelReply();
   $('text').value=drafts.get(next.id)||'';
   $('room').textContent=(next.type==='text'?'# ':next.type==='dm'?'@ ':'')+(next.name||next.label);
   const audio=next.type==='voice';$('voicePanel').hidden=!audio;$('messages').hidden=audio;
@@ -11921,9 +11926,19 @@ async function refreshMessages(){
     const log=$('messages'),follow=log.scrollTop+log.clientHeight>=log.scrollHeight-60 || !log.children.length;
     const nodes=messages.map(m=>{
       const row=node('article',undefined,'message');const date=new Date(m.time),time=node('time',date.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));
+      if(m.replyTo){
+        const quote=node('div',undefined,'replyQuote');
+        quote.textContent='↪ '+(m.replyTo.missing?'Reply to '+(m.replyTo.label||'a deleted message'):m.replyTo.label+': '+m.replyTo.text);
+        if(m.replyTo.id&&!m.replyTo.missing){quote.title='Show the message this answers';quote.onclick=()=>{const t=log.querySelector('[data-message-id="'+CSS.escape(m.replyTo.id)+'"]');if(t){t.scrollIntoView({block:'center'});t.classList.add('flash');setTimeout(()=>t.classList.remove('flash'),1200);}};}
+        row.append(quote);
+      }
+      row.dataset.messageId=m.id;
       time.dateTime=date.toISOString();row.append(node('strong',m.label));if(m.handle && m.label!==m.handle)row.append(node('small','@'+m.handle));
       for(const role of m.roles||[])row.append(node('span',role,'roleBadge'));
       row.append(time);
+      if(m.edited)row.append(node('small','(edited)','edited'));
+      if(!$('compose').hidden)row.append(button('Reply',()=>startReply(room,m)));
+      if(m.uid===user.id && !m.invite && Date.now()-m.time<5*60000)row.append(button('Edit',()=>editMessage(room,m)));
       if(m.uid!==user.id){row.append(button('Report',async()=>{await api('report',{room,message:m.id});feedback('Report sent to the channel admins.');}));}
       if(m.uid===user.id || can('deleteAny')){
         // Two clicks, because a sandboxed page can't show a confirm() box.
@@ -11935,10 +11950,16 @@ async function refreshMessages(){
       }
       if(user.admin && m.uid!==user.id && !String(m.uid).startsWith('legacy:'))
         row.append(button('Moderate',()=>moderateMembers({id:m.uid,name:m.handle?'@'+m.handle:m.label})));
+      // With no reactions yet, the add-reaction button sits with the other buttons; otherwise in a bar below.
+      const reactions=reactionBar(room,m);if(!m.reactions?.length)row.append(reactions);
       if(m.invite){
         const card=node('div',undefined,'gameActions');card.append(node('strong',m.invite.name),button(m.invite.roomUrl?'Join game':'Play game',()=>window.goopOpenInvite(m.invite)));row.append(card);
-      }else{if(m.text)row.append(node('p',m.text));if(m.image)row.append(chatImage(m.id));}return row;
+      }else{if(m.text)row.append(node('p',m.text));if(m.image)row.append(chatImage(m.id));}
+      if(m.reactions?.length)row.append(reactions);
+      if(mentionsMe(m)){row.classList.add('mentioned');if(m.uid!==user.id)noticeMention(room,m);}
+      return row;
     });
+    seenRoom(room,messages);
     log.replaceChildren(...(nodes.length?nodes:[node('p','No messages yet.','empty')]));if(follow)log.scrollTop=log.scrollHeight;
   }catch(e){if(v===version){if(e.status===404)nextHome=0;$('connection').textContent=e.message;}}
 }
@@ -12019,8 +12040,8 @@ picturePicker.onchange=async()=>{
   $('connection').textContent='Sending picture…';
   try{
     const image=await shrinkPicture(file),caption=$('text').value.trim();
-    await api('messages/'+room,{...(caption?{text:caption}:{}),image,nonce:crypto.randomUUID()});
-    if(v===version){if($('text').value.trim()===caption)$('text').value='';await refreshMessages();}
+    await api('messages/'+room,{...(caption?{text:caption}:{}),image,nonce:crypto.randomUUID(),...replyField(room)});
+    if(v===version){if($('text').value.trim()===caption)$('text').value='';cancelReply();await refreshMessages();}
   }catch(err){if(v===version)feedback(err.message);}
   finally{busy=false;$('send').disabled=pictureButton.disabled=false;}
 };
@@ -12040,8 +12061,8 @@ $('compose').onsubmit=async e=>{
   if(!pending || pending.room!==room || pending.text!==text)pending={room,text,nonce:crypto.randomUUID()};
   busy=true;$('send').disabled=true;errorText('notice','');
   try{
-    await api('messages/'+room,{text,nonce:pending.nonce});
-    if(v===version){if($('text').value.trim()===text)$('text').value='';pending=null;await refreshMessages();$('text').focus();}
+    await api('messages/'+room,{text,nonce:pending.nonce,...replyField(room)});
+    if(v===version){if($('text').value.trim()===text)$('text').value='';pending=null;cancelReply();await refreshMessages();$('text').focus();}
     else if(drafts.get(room)?.trim()===text)drafts.delete(room);
   }catch(err){if(v===version){feedback(err.message);if(err.status===403)void tick(true);}}
   finally{busy=false;$('send').disabled=false;}
@@ -12091,9 +12112,16 @@ async function channelSettings(){
     const sync=()=>{box.hidden=who.value!=='limited';};who.onchange=sync;sync();
     const staffOnly=field(f,'Moderators only (hidden from everyone else)');staffOnly.type='checkbox';
     staffOnly.parentElement.className='lockChoice';staffOnly.checked=!!room.staffOnly;
+    const slow=field(f,'Slow mode','select');
+    for(const [label,value] of [['Off',0],['5 seconds',5],['10 seconds',10],['30 seconds',30],['1 minute',60],['5 minutes',300],['15 minutes',900]])slow.add(new Option(label,String(value)));
+    slow.value=String(room.slowmode||0);
+    const links=field(f,'Only people with the Post links permission can post links');links.type='checkbox';
+    links.parentElement.className='lockChoice';links.checked=!!room.linksNeedPerm;
+    f.append(node('p','Staff are never slowed down or stopped from posting links. Give other people the Skip slow mode or Post links permission in Manage roles.','hint'));
     return async()=>{
       const limited=who.value==='limited';
-      await api('channel-settings',{room:room.id,locked:limited,staffOnly:staffOnly.checked,roles:limited?picks.filter(c=>c.checked).map(c=>c.value):[]});
+      await api('channel-settings',{room:room.id,locked:limited,staffOnly:staffOnly.checked,slowmode:Number(slow.value),linksNeedPerm:links.checked,
+        roles:limited?picks.filter(c=>c.checked).map(c=>c.value):[]});
       await reloadHome();$('tools').close();feedback('Channel settings saved.');
     };
   });
@@ -12149,6 +12177,106 @@ async function moderateMembers(target){
   const b=node('button','Moderate members');b.id='moderateMembers';b.type='button';
   b.onclick=()=>moderateMembers().catch(err=>feedback(err.message));
   $('adminTools').insertBefore(b,$('review'));
+  const logButton=node('button','Moderation log');logButton.id='modLogButton';logButton.type='button';
+  logButton.onclick=()=>modLog().catch(err=>feedback(err.message));
+  const statusButton=node('button','Service status');statusButton.id='serviceStatusButton';statusButton.type='button';
+  statusButton.onclick=()=>serviceStatus().catch(err=>feedback(err.message));
+  $('adminTools').append(logButton,statusButton);
+}
+// ---------- Moderation log (co-owner and owner) ----------
+const modActions={'timeout':'timed out','remove-timeout':'removed the timeout of','kick':'kicked','ban':'banned','unban':'unbanned',
+  'delete-message':'deleted a message by','report-remove-message':'removed a reported message by','report-dismissed':'dismissed a report about',
+  'channel-settings':'changed channel settings','role-permissions':'changed role permissions','role-given':'gave a role to','role-removed':'removed a role from'};
+async function modLog(){
+  const wrap=dialog('Moderation log');
+  const {entries}=await api('mod-log');
+  if(!$('tools').open || $('toolTitle').textContent!=='Moderation log')return;
+  if(!entries.length)wrap.append(node('p','Nothing has been logged yet.','hint'));
+  const who=(handle,label)=>handle?'@'+handle:(label||'someone');
+  for(const e of entries){
+    const row=node('div',undefined,'report');
+    row.append(node('small',new Date(e.time).toLocaleString()),
+      node('p',who(e.actorHandle,e.actorLabel)+' '+(modActions[e.action]||e.action)+(e.targetHandle||e.targetLabel?' '+who(e.targetHandle,e.targetLabel):'')+(e.detail?' · '+e.detail:'')));
+    wrap.append(row);
+  }
+}
+// ---------- Service status (staff) ----------
+async function serviceStatus(){
+  const title='Service status',wrap=dialog(title);
+  wrap.append(node('p','Checking Movies, Music, Manga and GoopBlox… This wakes any that are asleep, which can take up to a minute.','hint'));
+  const response=await fetch(new URL('/api/status',base),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(30000)});
+  const data=await response.json();
+  if(!$('tools').open || $('toolTitle').textContent!==title)return;
+  const names={movies:'Movies',music:'Music',manga:'Manga',blox:'GoopBlox'};
+  wrap.replaceChildren(node('p','Chat and the gateway are online.','hint'));
+  for(const [key,s] of Object.entries(data.services||{})){
+    const row=node('div',undefined,'report');
+    const state=s.status==='online'?'✅ Online':s.status==='unreachable'?'⏳ Starting up or not reachable. Try again in a minute.':s.status==='not_configured'?'⚪ Not set up':'⚠️ '+(s.message||s.status);
+    row.append(node('strong',names[key]||key),node('p',state));wrap.append(row);
+  }
+  wrap.append(button('Check again',()=>serviceStatus().catch(err=>feedback(err.message))));
+}
+// ---------- Replies, edits, reactions and mentions ----------
+{
+  const style=document.createElement('style');
+  style.textContent='.replyQuote{font-size:.78rem;color:var(--muted);margin:0 0 2px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}'
+    +'.message.mentioned{background:rgba(250,204,21,.12);border-left:3px solid #facc15;padding-left:8px;border-radius:4px}'
+    +'.message.flash{outline:2px solid var(--green);border-radius:4px}.message .edited{font-style:italic}'
+    +'.reactions{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.reactions button.reaction{margin:0;font-size:.8rem;padding:2px 7px;border-radius:999px;border:1px solid var(--line);background:transparent}'
+    +'.reactions button.reaction.mine{border-color:var(--green);background:rgba(134,239,172,.15)}.reactions .picker{display:inline-flex;gap:2px}.reactions .picker[hidden]{display:none}'
+    +'.reactions .picker button{margin:0;font-size:1rem;padding:2px 4px;border:0;background:transparent}'
+    +'.reactions.inline{display:inline-flex;margin:0 0 0 6px;vertical-align:middle}.reactions.inline button.reaction{font-size:.74rem;padding:2px 6px;border:0;border-radius:4px}'
+    +'#replyBar{display:flex;align-items:center;gap:8px;font-size:.82rem;color:var(--muted);padding:0 2px 6px}#replyBar[hidden]{display:none}#replyBar span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
+  document.head.append(style);
+}
+const replyBar=node('div');replyBar.id='replyBar';replyBar.hidden=true;
+const replyText=node('span'),replyCancel=button('✕',()=>cancelReply());replyCancel.title='Cancel reply';
+replyBar.append(replyText,replyCancel);$('bottom').insertBefore(replyBar,$('compose'));
+let replyingTo=null;
+function startReply(room,m){
+  replyingTo={room,id:m.id};replyText.textContent='Replying to '+m.label+(m.text?': '+m.text.replace(/\s+/g,' ').slice(0,80):'');
+  replyBar.hidden=false;$('text').focus();
+}
+function cancelReply(){replyingTo=null;replyBar.hidden=true;}
+const replyField=room=>replyingTo&&replyingTo.room===room?{replyTo:replyingTo.id}:{};
+function editMessage(room,m){
+  const wrap=dialog('Edit message');
+  actionForm(wrap,'Save',f=>{
+    const box=field(f,'Message','textarea');box.value=m.text;box.maxLength=1200;box.rows=4;box.required=!m.image;
+    f.append(node('p','You can edit a message for 5 minutes after sending it.','hint'));
+    return async()=>{await api('edit-message',{room,message:m.id,text:box.value.trim()});$('tools').close();messageKey='';await refreshMessages();};
+  });
+}
+const reactionChoices=['👍','😂','❤️','😮','😢','🔥','🎉','👀'];
+function reactionBar(room,m){
+  const bar=node(m.reactions?.length?'div':'span',undefined,'reactions'+(m.reactions?.length?'':' inline'));
+  const react=async emoji=>{try{await api('react',{room,message:m.id,emoji});messageKey='';await refreshMessages();}catch(err){feedback(err.message);}};
+  for(const r of m.reactions||[]){
+    const b=node('button',r.emoji+' '+r.count,'reaction'+(r.mine?' mine':''));b.type='button';
+    b.setAttribute('aria-pressed',String(r.mine));b.title=r.mine?'Remove your reaction':'React with '+r.emoji;b.onclick=()=>react(r.emoji);bar.append(b);
+  }
+  const picker=node('span',undefined,'picker');picker.hidden=true;
+  for(const emoji of reactionChoices){const b=node('button',emoji);b.type='button';b.onclick=()=>{picker.hidden=true;react(emoji);};picker.append(b);}
+  const add=node('button','😀+','reaction');add.type='button';add.title='Add a reaction';add.onclick=()=>{picker.hidden=!picker.hidden;};
+  bar.append(add,picker);return bar;
+}
+function mentionsMe(m){
+  if(!user?.handle || !m.text)return false;
+  return new RegExp('(^|[^\\w@])@'+user.handle.replace(/[-_]/g,c=>'\\'+c)+'(?![\\w-])','i').test(m.text);
+}
+// A short two-note chime when someone new mentions you. Browsers may block sound until you have clicked the page.
+const seen=new Map();let audio;
+function seenRoom(room,messages){if(!seen.has(room))seen.set(room,new Set());const s=seen.get(room);for(const m of messages)s.add(m.id);}
+function noticeMention(room,m){
+  const s=seen.get(room);if(!s||s.has(m.id))return;
+  try{
+    audio??=new (window.AudioContext||window.webkitAudioContext)();
+    for(const [i,freq] of [[0,880],[1,1320]]){
+      const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*0.12;
+      o.frequency.value=freq;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.15,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.25);
+      o.connect(g).connect(audio.destination);o.start(t);o.stop(t+0.3);
+    }
+  }catch{}
 }
 async function manageRoles(){
   const wrap=dialog('Manage roles');
