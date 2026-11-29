@@ -10098,6 +10098,53 @@ function openCatalogURL(value) {
 
 // Some games check localStorage before their own fallback try/catch. Supply
 // a private in-memory store only when the sandbox denies the native store.
+// jsDelivr refuses every file from these GitHub accounts ("User ... is blocked"), which breaks the
+// games that load files from them. The files are still on GitHub: scripts, styles and pages come
+// through Goop's gateway (which labels them so browsers run them), everything else straight from GitHub.
+const jsdelivrBlocked = ['genizy','6xgungmaster','andreajnrcm4','co6cohad','comt7xc6','gn-math','oz-53-b','r3tq6l1','tty67hlt6jf6'];
+const gameGateway = () => String(window.GOOP_BACKEND_URL||'').replace(/\/$/,'');
+function jsdelivrFix(value, base, blocked, gateway) {
+  try {
+    const u = new URL(value, base);
+    if (u.hostname === 'cdn.jsdelivr.net') {
+      // Flash pages find the Ruffle player by a relative path that only works from gmshelf's repos.
+      const ruffle = u.pathname.match(/^\/gh\/([^/]+)\/seraph(?:@[^/]+)?\/storage\/ruffle\/(.+)$/);
+      if (ruffle && ruffle[1].toLowerCase() !== 'gmshelf') return 'https://cdn.jsdelivr.net/gh/gmshelf/seraph/storage/ruffle/' + ruffle[2];
+      // Old Unity games keep files over jsDelivr's 20 MB limit in these formats; GitHub serves them whole.
+      const big = u.pathname.match(/^\/gh\/([^/]+)\/([^/@]+)(?:@([^/]+))?\/(.+\.(?:jsgz|datagz|memgz|unityweb|unity3d))$/i);
+      if (big) return 'https://raw.githubusercontent.com/' + big[1] + '/' + big[2] + '/' + (!big[3] || big[3] === 'latest' ? 'HEAD' : big[3]) + '/' + big[4];
+    }
+    // Some of these games already switch to raw GitHub themselves; their scripts still need the gateway.
+    const m = u.hostname === 'cdn.jsdelivr.net' ? u.pathname.match(/^\/gh\/([^/]+)\/([^/@]+)(?:@([^/]+))?\/(.+)$/) :
+      u.hostname === 'raw.githubusercontent.com' ? u.pathname.match(/^\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/) : null;
+    if (!m || !blocked.includes(m[1].toLowerCase())) return value;
+    if (u.hostname === 'raw.githubusercontent.com' && !(/\.(m?js|cjs|css|html?|json|wasm|svg|xml)$/i.test(m[4]) && gateway)) return value;
+    const ref = !m[3] || m[3] === 'latest' ? 'HEAD' : m[3];
+    const tail = m[1] + '/' + m[2] + '/' + ref + '/' + m[4];
+    return (/\.(m?js|cjs|css|html?|json|wasm|svg|xml)$/i.test(m[4]) && gateway ? gateway + '/gh/' + tail : 'https://raw.githubusercontent.com/' + tail) + u.search;
+  } catch { return value; }
+}
+// Runs inside the game: sends requests the game makes later (fetch, XHR, new scripts and images) the same way.
+function goopGameLinks(blocked, gateway, jsdelivrFix) {
+  const fix = value => jsdelivrFix(String(value), document.baseURI, blocked, gateway);
+  const nativeFetch = window.fetch;
+  if (nativeFetch) window.fetch = function (input, init) {
+    if (typeof input === 'string' || input instanceof URL) input = fix(input);
+    else if (input && input.url) { const fixed = fix(input.url); if (fixed !== input.url) input = new Request(fixed, input); }
+    return nativeFetch.call(this, input, init);
+  };
+  const open = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (method, url, ...rest) { return open.call(this, method, fix(url), ...rest); };
+  for (const [type, prop] of [[window.HTMLScriptElement,'src'],[window.HTMLLinkElement,'href'],[window.HTMLImageElement,'src'],
+    [window.HTMLMediaElement,'src'],[window.HTMLSourceElement,'src'],[window.HTMLIFrameElement,'src'],[window.HTMLEmbedElement,'src']]) {
+    const d = type && Object.getOwnPropertyDescriptor(type.prototype, prop);
+    if (d?.set) Object.defineProperty(type.prototype, prop, { ...d, set(v) { d.set.call(this, fix(v)); } });
+  }
+  const setAttribute = Element.prototype.setAttribute;
+  Element.prototype.setAttribute = function (name, value) {
+    return setAttribute.call(this, name, /^(src|href|data|poster)$/i.test(name) ? fix(value) : value);
+  };
+}
 function isolatedGameStorage() {
   for (const key of ['localStorage','sessionStorage']) {
     try { if (window[key]) continue; } catch {}
@@ -10130,8 +10177,14 @@ async function gameDocument(source,signal,ancestors=[]) {
     } catch (error) { if (signal.aborted) throw error; problem = error; }
   }
   if (!html) throw problem || Error('Game file unavailable.');
-  const clean = html.replace(/^\s*```(?:html)?\s*\r?\n/i,'').replace(/\r?\n```\s*$/,'')
+  let clean = html.replace(/^\s*```(?:html)?\s*\r?\n/i,'').replace(/\r?\n```\s*$/,'')
     .replace(/^\s*<Module>\s*/i,'').replace(/\s*<\/Module>\s*$/i,'');
+  // Hundreds of Flash pages call player.load("$1") instead of their game file, which the same page
+  // also lists in an <embed> or <param>. Load that file instead.
+  if (clean.includes('load("$1")')) {
+    const swf = clean.match(/<(?:embed[^>]+src|param[^>]+value)=["']([^"']+\.swf)["']/i)?.[1];
+    if (swf) clean = clean.split('load("$1")').join('load(' + JSON.stringify(swf) + ')');
+  }
   const doc = new DOMParser().parseFromString(clean,'text/html');
   const existing = doc.querySelector('base[href]');
   const baseTag = existing || doc.createElement('base');
@@ -10150,10 +10203,15 @@ async function gameDocument(source,signal,ancestors=[]) {
     for (const attr of ['src','href','poster','data']) {
       const value = node.getAttribute(attr);
       if (value?.startsWith('/') && !value.startsWith('//')) node.setAttribute(attr,resolve(value,base));
+      else if (value) {
+        const fixed = jsdelivrFix(value, base, jsdelivrBlocked, gameGateway());
+        if (fixed !== value) node.setAttribute(attr, fixed);
+      }
     }
   }
   const shim = doc.createElement('script');
-  shim.textContent = '('+isolatedGameStorage.toString()+')();';
+  shim.textContent = '('+isolatedGameStorage.toString()+')();('+goopGameLinks.toString()+')('+JSON.stringify(jsdelivrBlocked)+','+
+    JSON.stringify(gameGateway())+','+jsdelivrFix.toString()+');';
   doc.head.insertBefore(shim,baseTag.nextSibling);
 
   // Some catalog files are launchers with a second HTML file beside them.
