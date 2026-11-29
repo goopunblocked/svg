@@ -11160,11 +11160,13 @@ function recordPlay(g){
       fetch(url,{method:'POST',headers:{'Content-Type':'text/plain'},body,keepalive:true}).catch(()=>{});
   }catch{}
 }
-async function drawTrending(){
+// The gateway can take about a minute to wake up, so try again a few times before giving up.
+async function drawTrending(attempt=0){
   const sec=$('trending');if(!sec||!playsBase())return;
+  const retry=()=>{if(attempt<4)setTimeout(()=>drawTrending(attempt+1),20000);};
   try{
-    const r=await fetch(playsBase()+'/api/plays/trending',{signal:AbortSignal.timeout(8000)});
-    if(!r.ok)return;
+    const r=await fetch(playsBase()+'/api/plays/trending',{signal:AbortSignal.timeout(attempt?30000:8000)});
+    if(!r.ok){retry();return;}
     const data=await r.json();
     const rows=(Array.isArray(data.games)?data.games:[]).filter(validGame);
     // Only show games that really exist in a catalog, so made-up names can't reach the home page.
@@ -11177,7 +11179,7 @@ async function drawTrending(){
     const shown=real.filter(Boolean).slice(0,8);
     sec.hidden=!shown.length;
     sec.querySelector('.shelf').replaceChildren(...shown.map(g=>chip(g.name,sources[g.source].label,()=>openGame(lite(g)))));
-  }catch{}
+  }catch{retry();}
 }
 setTimeout(drawTrending,0);
 
