@@ -11698,6 +11698,25 @@ async function api(path,data) {
   return result;
 }
 function errorText(id,msg){$(id).textContent=msg;}
+// Show or hide the password while typing it.
+{
+  const box=$('password'),toggle=node('button','Show','link'),row=node('span',undefined,'passwordRow');
+  toggle.type='button';toggle.id='showPassword';toggle.setAttribute('aria-pressed','false');toggle.setAttribute('aria-label','Show password');
+  box.replaceWith(row);row.append(box,toggle);
+  toggle.onclick=()=>{
+    const show=box.type==='password';
+    box.type=show?'text':'password';toggle.textContent=show?'Hide':'Show';
+    toggle.setAttribute('aria-pressed',String(show));toggle.setAttribute('aria-label',show?'Hide password':'Show password');
+    box.focus();
+  };
+  const style=document.createElement('style');
+  style.textContent='.passwordRow{display:flex;gap:8px;align-items:center}.passwordRow input{flex:1;min-width:0}#showPassword{flex:none}';
+  document.head.append(style);
+}
+function hidePassword(){
+  $('password').type='password';$('showPassword').textContent='Show';
+  $('showPassword').setAttribute('aria-pressed','false');$('showPassword').setAttribute('aria-label','Show password');
+}
 function mode(next){
   continuation='';authMode=next;
   $('username').maxLength=next==='signin'?256:24;
@@ -11712,7 +11731,7 @@ function mode(next){
   $('password').minLength=signup||reset?15:1;
   $('password').placeholder=signup||reset?'At least 15 characters':'';
   $('password').autocomplete=signup||reset?'new-password':'current-password';
-  $('password').value='';$('recoveryInput').value='';$('email').value='';
+  $('password').value='';$('recoveryInput').value='';$('email').value='';hidePassword();
   $('forgot').hidden=signup||reset;
   $('submitAuth').textContent=signup?'Create account':reset?'Reset password':'Sign in';
   $('switchLead').textContent=signup||reset?'Have an account?':'New to Goop?';
