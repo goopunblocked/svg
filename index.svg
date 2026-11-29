@@ -9233,7 +9233,7 @@ html body .toast{background:var(--s3)!important;border:1px solid var(--line2)!im
 <option value="wss://fern.best/wisp/">Fern — community listed (unverified)</option>
 <option value="wss://eu-central.wisp.q13x.com/">Q13X EU — community listed (unverified)</option>
 <option value="local">Local Wisp server</option>
-<option value="custom">Custom Wisp server</option></select><label for="customWisp">Custom Wisp WebSocket URL (wss://...)</label><input id="customWisp" placeholder="wss://your-server.example/wisp/" type="url" /><div class="launch-actions"><button class="btn primary" id="applyWisp">Apply proxy server</button><button class="btn" id="testWisp">Test socket</button></div><p id="proxyModeNote" class="muted" style="margin-top:12px">The selected transport connects through the Wisp server when you open a web page in Goop.</p><div class="muted" id="wispStatus" role="status">Test socket checks whether the selected server accepts a WebSocket connection.</div><label class="checkrow"><input checked="" id="preferProxy" type="checkbox" /> Use the Goop browser for web pages</label></div><div class="settinggroup"><h3>Game sources</h3><label for="gameHost">Game files hosting base URL</label><input id="gameHost" placeholder="https://your-game-host.example/" type="url" /><p class="muted">Optional custom host for your game files. By default, Goop loads community game files from public mirrors; availability varies by game.</p></div><div class="settinggroup"><h3>Media &amp; Roblox backends</h3><p class="muted">These projects must be hosted as running services. Enter your deployed HTTPS server URLs below.</p><label for="moviesBase">Movies API URL</label><input id="moviesBase" placeholder="https://movies.your-domain.example/" /><label for="musicBase">Music API URL</label><input id="musicBase" placeholder="https://music.your-domain.example/" /><label for="mangaBase">Manga API URL</label><input id="mangaBase" placeholder="https://manga.your-domain.example/" /><label for="bloxBase">GoopBlox server URL (optional — owner configured)</label><input id="bloxBase" placeholder="https://blox.your-domain.example/" /> <label for="mangaSource">Manga source</label><select id="mangaSource"><option value="mangadex">MangaDex</option><option value="pill">MangaPill</option></select></div><div class="settinggroup"><h3>Your data</h3><button class="btn" id="exportSettings">Export settings &amp; bookmarks</button> <label>Import bookmarks from a Goop backup<input id="importBookmarks" type="file" accept=".json,application/json" /></label><button class="btn" id="clearData">Reset Goop settings</button><p class="muted">Settings and bookmarks are stored in this browser using localStorage.</p><p id="importStatus" role="status"></p></div><details class="settinggroup"><summary>Chat connection</summary><p>Use this origin in the chat backend’s allowed origins when setting up this Goop site.</p><label for="appsOrigin">Goop content origin</label><input class="field" id="appsOrigin" readonly="" /></details></section>
+<option value="custom">Custom Wisp server</option></select><label for="customWisp">Custom Wisp WebSocket URL (wss://...)</label><input id="customWisp" placeholder="wss://your-server.example/wisp/" type="url" /><div class="launch-actions"><button class="btn primary" id="applyWisp">Apply proxy server</button><button class="btn" id="testWisp">Test with a real page</button></div><p id="proxyModeNote" class="muted" style="margin-top:12px">The selected transport connects through the Wisp server when you open a web page in Goop.</p><div class="muted" id="wispStatus" role="status">Test with a real page loads example.com through the selected server.</div><label class="checkrow"><input checked="" id="preferProxy" type="checkbox" /> Use the Goop browser for web pages</label></div><div class="settinggroup"><h3>Game sources</h3><label for="gameHost">Game files hosting base URL</label><input id="gameHost" placeholder="https://your-game-host.example/" type="url" /><p class="muted">Optional custom host for your game files. By default, Goop loads community game files from public mirrors; availability varies by game.</p></div><div class="settinggroup"><h3>Media &amp; Roblox backends</h3><p class="muted">These projects must be hosted as running services. Enter your deployed HTTPS server URLs below.</p><label for="moviesBase">Movies API URL</label><input id="moviesBase" placeholder="https://movies.your-domain.example/" /><label for="musicBase">Music API URL</label><input id="musicBase" placeholder="https://music.your-domain.example/" /><label for="mangaBase">Manga API URL</label><input id="mangaBase" placeholder="https://manga.your-domain.example/" /><label for="bloxBase">GoopBlox server URL (optional — owner configured)</label><input id="bloxBase" placeholder="https://blox.your-domain.example/" /> <label for="mangaSource">Manga source</label><select id="mangaSource"><option value="mangadex">MangaDex</option><option value="pill">MangaPill</option></select></div><div class="settinggroup"><h3>Your data</h3><button class="btn" id="exportSettings">Export settings &amp; bookmarks</button> <label>Import bookmarks from a Goop backup<input id="importBookmarks" type="file" accept=".json,application/json" /></label><button class="btn" id="clearData">Reset Goop settings</button><p class="muted">Settings and bookmarks are stored in this browser using localStorage.</p><p id="importStatus" role="status"></p></div><details class="settinggroup"><summary>Chat connection</summary><p>Use this origin in the chat backend’s allowed origins when setting up this Goop site.</p><label for="appsOrigin">Goop content origin</label><input class="field" id="appsOrigin" readonly="" /></details></section>
 <div class="toast hidden" id="toast" role="status"></div></div>
 
 
@@ -9916,24 +9916,48 @@ function commitConnection(showStatus=true) {
   return true;
 }
 let cancelSocketTest=()=>{};
+// Test the selected Wisp server by loading a real page (example.com) through it, so a broken
+// server can be told apart from a broken website.
 function startSocketTest() {
   cancelSocketTest();
-  let url,socket;
-  try {url=wispAddress(draftWisp(),$('transport').value);socket=new WebSocket(url);}
+  let url;
+  try {url=wispAddress(draftWisp(),$('transport').value);}
   catch(error) {wispFeedback(error.message);return;}
-  wispFeedback('Connecting…');
-  let settled=false;
+  const host=new URL(url).host,started=performance.now();
+  let settled=false,connection=null;
   function finish(message) {
     if(settled)return;
-    settled=true;clearTimeout(timer);socket.onopen=socket.onclose=socket.onerror=null;
-    try{socket.close();}catch{}
+    settled=true;clearTimeout(timer);
+    try{connection?.ws?.close();}catch{}
     cancelSocketTest=()=>{};
     if(message)wispFeedback(message);
   }
-  const timer=setTimeout(()=>finish('The socket test timed out.'),7000);
+  const timer=setTimeout(()=>finish('No answer from '+host+' after 20 seconds. It may be starting up: try again in a minute.'),20000);
   cancelSocketTest=()=>finish('');
-  socket.onopen=()=>finish('WebSocket connected. Use a search to test page loading.');
-  socket.onerror=socket.onclose=()=>finish('Could not connect to this Wisp server.');
+  wispFeedback('Loading example.com through '+host+'…');
+  import('https:\/\/cdn.jsdelivr.net/npm/@mercuryworkshop/wisp-js@0.5.3/client/+esm').then(({client})=>{
+    if(settled)return;
+    connection=new client.ClientConnection(url.endsWith('/')?url:url+'/');
+    connection.onerror=()=>finish('Could not connect to '+host+'. The server may be down or blocked on this network.');
+    connection.onopen=()=>{
+      let reply='';
+      const stream=connection.create_stream('example.com',80);
+      stream.onmessage=data=>{
+        reply+=new TextDecoder().decode(data);
+        const status=reply.split('\r\n')[0];
+        if(/^HTTP\/1\.[01] \d{3}/.test(status))
+          finish('Works: '+host+' loaded example.com in '+Math.round(performance.now()-started)+' ms ('+status.slice(9)+').');
+      };
+      stream.onclose=reason=>finish(reply?'' :'Connected to '+host+', but it would not open web pages (code '+reason+').');
+      stream.send(new TextEncoder().encode('GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n'));
+    };
+  }).catch(()=>{
+    // The test library could not load: fall back to checking that the server accepts a connection.
+    if(settled)return;
+    let socket;try{socket=new WebSocket(url);}catch(error){finish(error.message);return;}
+    socket.onopen=()=>{socket.close();finish('Connected to '+host+'. Search for something to test page loading.');};
+    socket.onerror=()=>finish('Could not connect to '+host+'.');
+  });
 }
 $('transport').onchange=()=>{cancelSocketTest();commitConnection();};
 $('wisp').onchange=()=>{
