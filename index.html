@@ -10414,18 +10414,49 @@ async function goopOpenMovie(item){
    };
    actions.append(where);
    if(type==='movie'){
-     const play=goopElement('button','Play movie');play.onclick=()=>goopPlayMovie(("/api/stream/movie/" + String(id)));actions.append(play);
+     const play=goopElement('button','Play movie');play.onclick=()=>{const video=document.getElementById('goopMovieVideo');if(video)video.onended=null;goopPlayMovie(("/api/stream/movie/" + String(id)));};actions.append(play);
    }else{
      const season=goopElement('select');season.setAttribute('aria-label','Season');const episode=goopElement('select');episode.setAttribute('aria-label','Episode');const play=goopElement('button','Play episode');play.disabled=true;let seasonLoad=0;
      (data.seasons||[]).filter(x=>x.season_number>=0).forEach(x=>{const o=new Option(x.name||'Season '+x.season_number,String(x.season_number));season.add(o)});
+     // Open on Season 1 rather than "Specials" (season 0).
+     const first=[...season.options].findIndex(o=>Number(o.value)>=1);if(first>0)season.selectedIndex=first;
+     const next=goopElement('button','Next episode');next.disabled=true;
+     const auto=goopElement('label',undefined,'movieauto');const autoBox=document.createElement('input');autoBox.type='checkbox';
+     try{autoBox.checked=localStorage.getItem('goop-autoplay-next')!=='off';}catch{autoBox.checked=true;}
+     autoBox.onchange=()=>{try{localStorage.setItem('goop-autoplay-next',autoBox.checked?'on':'off');}catch{}};
+     auto.append(autoBox,document.createTextNode(' Play next automatically'));
+     const today=new Date().toISOString().slice(0,10);
+     // Playing a video counts as a new request, so check that this show is still the one open instead.
+     const showOpen=()=>goopLastMovie?.id===id&&goopLastMovie?.type==='tv';
      season.onchange=async()=>{
        episode.replaceChildren();play.disabled=true;const load=++seasonLoad;goopMovieMessage('Loading episodes…');
-       try{const d=await fetchJson(goopMovieAPI(("/api/tv/" + String(id) + "/season/" + String(encodeURIComponent(season.value)))));if(request!==goopMovieRequest||load!==seasonLoad)return;
-       (d.episodes||[]).forEach(x=>episode.add(new Option((String(x.episode_number) + ". " + String(x.name||'Episode')),String(x.episode_number))));play.disabled=episode.options.length===0;goopMovieMessage(play.disabled?'This season has no available episodes.':'Select an episode and press Play')}
+       try{const d=await fetchJson(goopMovieAPI(("/api/tv/" + String(id) + "/season/" + String(encodeURIComponent(season.value)))));if(!showOpen()||load!==seasonLoad)return;
+       // Episodes that have not aired yet are listed but cannot be picked.
+       (d.episodes||[]).forEach(x=>{const unaired=x.air_date&&x.air_date>today;const o=new Option(String(x.episode_number)+'. '+String(x.name||'Episode')+(unaired?' (airs '+x.air_date+')':''),String(x.episode_number));o.disabled=!!unaired;episode.add(o);});
+       const firstAired=[...episode.options].findIndex(o=>!o.disabled);if(firstAired>=0)episode.selectedIndex=firstAired;
+       play.disabled=firstAired<0;next.disabled=play.disabled;goopMovieMessage(episode.options.length===0?'This season has no episodes listed yet.':play.disabled?'This season has not aired yet.':'Select an episode and press Play')}
        catch(e){if(load===seasonLoad)goopMovieMessage('Could not load episodes: '+e.message)}
      };
-     play.onclick=()=>{if(!season.value||!episode.value)return;goopPlayMovie(("/api/stream/tv/" + String(id) + "/" + String(encodeURIComponent(season.value)) + "/" + String(encodeURIComponent(episode.value))))};
-     actions.append(season,episode,play);if(season.options.length)season.onchange();
+     const playEpisode=()=>{
+       if(!season.value||!episode.value||episode.selectedOptions[0]?.disabled)return;
+       goopPlayMovie(("/api/stream/tv/" + String(id) + "/" + String(encodeURIComponent(season.value)) + "/" + String(encodeURIComponent(episode.value))));
+       // When this episode ends, play the next one (if that is switched on).
+       const video=document.getElementById('goopMovieVideo');
+       if(video)video.onended=()=>{if(autoBox.checked&&showOpen()){goopMovieMessage('Up next…');void nextEpisode();}};
+     };
+     // The next aired episode, moving on to the next season after the last one.
+     async function nextEpisode(){
+       const after=[...episode.options].slice(episode.selectedIndex+1).find(o=>!o.disabled);
+       if(after){episode.value=after.value;playEpisode();return;}
+       if(season.selectedIndex+1<season.options.length){
+         season.selectedIndex++;await season.onchange();
+         if(!play.disabled){playEpisode();return;}
+       }
+       goopMovieMessage('That was the last episode available.');
+     }
+     play.onclick=playEpisode;
+     next.onclick=()=>void nextEpisode();
+     actions.append(season,episode,play,next,auto);if(season.options.length)season.onchange();
    }
    goopMovieMessage(type==='movie'?'Ready. Press Play to look for available sources.':'Select a season and episode.');
  }catch(e){goopMovieMessage('Movie details could not load: '+e.message+'. Search is working, but this request failed.');}
@@ -10531,7 +10562,7 @@ async function goopPlayMovie(path){
  const reasons=[];
  let playbackToken=0;
  const shortError=(e)=>String(e?.message||e||'Unknown error').slice(0,180);
- async function trySource(index,automatic=false){
+ async function trySource(index,automatic=false,resumeAt=0){
    const thisToken=++playbackToken;
    if(request!==goopMovieRequest)return;
    if(index>=streams.length){
@@ -10544,26 +10575,32 @@ async function goopPlayMovie(path){
    const stream=streams[index],label=stream.providerName||'Source '+(index+1);
    goopStopMovie();
    video.classList.remove('hidden');
-   let settled=false;
+   let settled=false,playing=false,recoveries=0;
    let timer;
    let hls=null;
-   const cleanup=()=>{clearTimeout(timer);video.onplaying=null;video.onerror=null;if(hls){hls.destroy();if(goopMovieHls===hls)goopMovieHls=null;hls=null}};
+   const cleanup=()=>{clearTimeout(timer);video.onplaying=null;video.onerror=null;video.onwaiting=null;video.onloadedmetadata=null;if(hls){hls.destroy();if(goopMovieHls===hls)goopMovieHls=null;hls=null}};
    const fail=(reason)=>{
      if(settled||thisToken!==playbackToken||request!==goopMovieRequest)return;
      settled=true;
+     const at=playing?video.currentTime:resumeAt;
      cleanup();
      reasons.push(label+': '+reason);
-     goopMovieMessage(label+' failed ('+reason+'). '+(index+1<streams.length?'Trying next source…':'No more sources.'));
-     trySource(index+1,true);
+     goopMovieMessage(label+' failed ('+reason+'). '+(index+1<streams.length?'Trying next source'+(at>5?' from the same spot':'')+'…':'No more sources.'));
+     trySource(index+1,true,at);
    };
+   // A source that stops after it started playing: switch to the next source at the same spot.
+   const failWhilePlaying=reason=>{if(!playing)return fail(reason);settled=false;fail('stopped while playing: '+reason);};
+   // Start where the viewer was, after a source switch.
+   video.onloadedmetadata=()=>{if(resumeAt>5&&Number.isFinite(video.duration)&&resumeAt<video.duration-5)video.currentTime=resumeAt;};
    video.onplaying=()=>{
      if(thisToken!==playbackToken||request!==goopMovieRequest)return;
-     settled=true;clearTimeout(timer);
+     settled=true;playing=true;clearTimeout(timer);
      goopMovieMessage('Playing from '+label);
    };
+   video.onwaiting=()=>{if(playing&&thisToken===playbackToken)goopMovieMessage('Buffering…');};
    video.onerror=()=>{
      const errorCode=video.error?.code||'unknown';
-     fail('video error '+errorCode);
+     failWhilePlaying('video error '+errorCode);
    };
    goopMovieMessage('Loading '+label+' ('+(index+1)+'/'+streams.length+')…');
    timer=setTimeout(()=>fail('no playback started within 18 seconds'),18000);
@@ -10576,7 +10613,13 @@ async function goopPlayMovie(path){
        hls=new Hls({maxBufferLength:20});
        goopMovieHls=hls;
        hls.on(Hls.Events.ERROR,(_event,data)=>{
-         if(data?.fatal)fail('HLS '+(data.type||'error')+': '+(data.details||'unknown'));
+         if(!data?.fatal)return;
+         // After playback has started, a dropped connection or a bad segment is usually recoverable.
+         if(playing&&recoveries++<3){
+           if(data.type===Hls.ErrorTypes.NETWORK_ERROR){goopMovieMessage('Connection hiccup. Reconnecting…');hls.startLoad();return;}
+           if(data.type===Hls.ErrorTypes.MEDIA_ERROR){goopMovieMessage('Playback glitch. Recovering…');hls.recoverMediaError();return;}
+         }
+         failWhilePlaying('HLS '+(data.type||'error')+': '+(data.details||'unknown'));
        });
        hls.on(Hls.Events.MANIFEST_PARSED,()=>{
          video.play().catch(e=>{
