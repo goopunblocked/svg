@@ -8,6 +8,7 @@ all built in.
 | `index.svg` | Goop. This is what https://cdn.jsdelivr.net/gh/goopunblocked/svg@main/index.svg serves. |
 | `Goop.svg` | The same file as `index.svg`, under the name some links use. |
 | `index.html` | The same Goop as a regular web page, for hosts that serve HTML. |
+| `manifest.webmanifest`, `icon.svg` | Let people install `index.html` as an app (Chrome/Edge: Install Goop). Upload them next to `index.html`. |
 | `s3/` | The two extra files that go in the Amazon S3 bucket (see below). |
 
 Open the `.svg` link directly in a browser tab. In an `<img>` tag its scripts don't run.
