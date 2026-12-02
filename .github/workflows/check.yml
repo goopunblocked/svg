@@ -1,0 +1,30 @@
+name: Check Goop
+
+# On every push: index.svg must be valid XML (or browsers show an error page instead of Goop),
+# Goop.svg must be the same file as index.svg, and both builds must contain the same features.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: index.svg is valid XML
+        run: python3 -c "import xml.etree.ElementTree as E; E.parse('index.svg'); print('ok')"
+      - name: Goop.svg is a copy of index.svg
+        run: cmp index.svg Goop.svg
+      - name: Both builds have the same features
+        run: |
+          for marker in goopPrograms drawGameOfDay openLeaderboard staffDashboard partyPanel openPlaylists hostParty askAboutGame; do
+            for f in index.svg index.html; do grep -q "$marker" "$f" || { echo "$marker is missing from $f"; exit 1; }; done
+          done
+      - name: Manifest is valid JSON
+        run: python3 -c "import json; json.load(open('manifest.webmanifest')); print('ok')"
