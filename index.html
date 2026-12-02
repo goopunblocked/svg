@@ -10436,7 +10436,71 @@ function goopCloseMovie(){++goopMovieRequest;stopParty();goopStopMovie();goopMov
 // The host's player reports its title and position every few seconds; guests follow it.
 let goopParty=null;
 const partyAPI=path=>String(window.GOOP_BACKEND_URL||'').replace(/\/$/,'')+path;
-function stopParty(){if(goopParty){clearInterval(goopParty.timer);goopParty=null;}}
+function stopParty(){if(goopParty){clearInterval(goopParty.timer);clearInterval(goopParty.chatTimer);goopParty=null;}document.getElementById('goopPartyPanel')?.remove();cancelUpNext();}
+// ---------- Up next: a 10-second countdown you can cancel ----------
+let upNextTimer=0;
+function cancelUpNext(){clearInterval(upNextTimer);upNextTimer=0;document.getElementById('goopUpNext')?.remove();}
+function upNextCountdown(go){
+  cancelUpNext();const video=document.getElementById('goopMovieVideo');if(!video)return;
+  const box=goopElement('div',undefined,'upNext');box.id='goopUpNext';const text=goopElement('span');
+  const now=goopElement('button','Play now'),stop=goopElement('button','Cancel');
+  box.append(text,now,stop);video.parentElement.style.position='relative';video.parentElement.append(box);
+  let left=10;const draw=()=>{text.textContent='Next episode in '+left+'…';};draw();
+  const fire=()=>{cancelUpNext();go();};now.onclick=fire;stop.onclick=()=>{cancelUpNext();goopMovieMessage('Autoplay cancelled.');};
+  upNextTimer=setInterval(()=>{left--;if(left<=0)fire();else draw();},1000);
+}
+// ---------- Watchlist ----------
+const WATCHLIST_KEY='goop-watchlist';
+const readWatchlist=()=>{try{const v=JSON.parse(localStorage.getItem(WATCHLIST_KEY)||'[]');return Array.isArray(v)?v.filter(x=>x&&Number.isSafeInteger(x.id)&&(x.type==='movie'||x.type==='tv')&&typeof x.title==='string'):[]}catch{return []}};
+const inWatchlist=e=>readWatchlist().some(x=>x.id===e.id&&x.type===e.type);
+function toggleWatchlist(e){
+  let list=readWatchlist();
+  list=inWatchlist(e)?list.filter(x=>!(x.id===e.id&&x.type===e.type)):[{id:Number(e.id),type:e.type,title:String(e.title).slice(0,120)},...list].slice(0,40);
+  try{localStorage.setItem(WATCHLIST_KEY,JSON.stringify(list))}catch{}
+  drawWatchlist();
+}
+function drawWatchlist(){
+  const sec=document.getElementById('watchlist');if(!sec)return;const list=readWatchlist();sec.hidden=!list.length;
+  sec.querySelector('.shelf').replaceChildren(...list.map(e=>chip(e.title,e.type==='tv'?'TV series':'Movie',()=>goopOpenMovie({id:e.id,media_type:e.type,title:e.title,name:e.title}))));
+}
+// ---------- Watch-party chat and reactions ----------
+const PARTY_EMOJI=['😂','😮','😍','👏','🔥','😢','💀','👍'];
+function partyPanel(){
+  if(!goopParty||document.getElementById('goopPartyPanel'))return;
+  const video=document.getElementById('goopMovieVideo');if(!video)return;
+  const panel=goopElement('div',undefined,'partyPanel');panel.id='goopPartyPanel';
+  const head=goopElement('strong','Watch party · code '+goopParty.id);
+  const log=goopElement('div',undefined,'partyLog');log.setAttribute('aria-live','polite');
+  const emoji=goopElement('div',undefined,'partyEmoji');
+  for(const e of PARTY_EMOJI){const b=goopElement('button',e);b.title='React';b.onclick=()=>void partyPost('/react',{emoji:e});emoji.append(b);}
+  const form=goopElement('form',undefined,'partySay');const name=document.createElement('input');name.placeholder='Your name';name.maxLength=20;name.className='partyName';
+  try{name.value=localStorage.getItem('goop-party-name')||''}catch{}
+  const text=document.createElement('input');text.placeholder='Say something to the party';text.maxLength=200;
+  const send=goopElement('button','Send');send.type='submit';form.append(name,text,send);
+  form.onsubmit=async ev=>{ev.preventDefault();const n=name.value.trim(),t=text.value.trim();if(!n){name.focus();return;}if(!t)return;
+    try{localStorage.setItem('goop-party-name',n)}catch{};const r=await partyPost('/say',{name:n,text:t});if(r)text.value='';};
+  panel.append(head,log,emoji,form);video.parentElement.style.position='relative';video.parentElement.after(panel);
+  let after=0;
+  const poll=async()=>{
+    if(!goopParty)return;
+    try{const r=await fetch(partyAPI('/api/party/'+goopParty.id+'?after='+after),{cache:'no-store'});if(!r.ok)return;const d=await r.json();
+      for(const m of d.messages||[]){const p=goopElement('p');const b=goopElement('b',m.name+': ');p.append(b,document.createTextNode(m.text));log.append(p);}
+      if(d.messages?.length){while(log.children.length>60)log.firstChild.remove();log.scrollTop=log.scrollHeight;}
+      for(const x of d.reactions||[])if(after)floatEmoji(x.emoji);
+      after=Math.max(after,d.seq||0);}catch{}
+  };
+  void poll();goopParty.chatTimer=setInterval(poll,2000);
+}
+async function partyPost(path,body){
+  if(!goopParty)return false;
+  try{const r=await fetch(partyAPI('/api/party/'+goopParty.id+path),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok){const d=await r.json().catch(()=>({}));goopMovieMessage(d.error||'Could not send (HTTP '+r.status+')');return false;}return true;}
+  catch(e){goopMovieMessage('Could not send: '+e.message);return false;}
+}
+function floatEmoji(e){
+  const video=document.getElementById('goopMovieVideo');if(!video||!PARTY_EMOJI.includes(e))return;
+  const s=goopElement('span',e,'floatEmoji');s.style.left=(10+Math.random()*80)+'%';video.parentElement.append(s);setTimeout(()=>s.remove(),3000);
+}
 function currentMedia(){
   const m=goopLastMovie;if(!m)return null;
   if(m.type!=='tv')return {type:'movie',id:m.id,title:m.title};
@@ -10458,7 +10522,7 @@ async function hostParty(){
     },3000)};
     const invite='Join my Goop watch party: code '+data.id+' (Movies → Join watch party)';
     try{await navigator.clipboard.writeText(invite);}catch{}
-    goopMovieMessage('Watch party code: '+data.id+' (copied). Friends open Movies → Join watch party and type it. Press Play when ready.');
+    goopMovieMessage('Watch party code: '+data.id+' (copied). Friends open Movies → Join watch party and type it. Press Play when ready.');partyPanel();
   }catch(e){goopMovieMessage('Could not start a watch party: '+e.message);}
 }
 async function joinParty(code){
@@ -10480,7 +10544,7 @@ async function joinParty(code){
       if(!state.playing&&!video.paused)video.pause();
     }catch(e){goopMovieMessage('Watch party: '+e.message);stopParty();}
   },2000)};
-  goopMovieMessage('Joined the watch party. Your player follows the host.');
+  goopMovieMessage('Joined the watch party. Your player follows the host.');partyPanel();
 }
 function goopStopMovie(){if(goopMovieHls){goopMovieHls.destroy();goopMovieHls=null;}const video=document.getElementById('goopMovieVideo');if(video){video.pause();video.removeAttribute('src');video.load();video.classList.add('hidden')}}
 function goopMovieMessage(message){const el=document.getElementById('goopMovieMessage');if(el)el.textContent=message}
@@ -10511,6 +10575,9 @@ async function goopOpenMovie(item){
    actions.append(where);
    const partyButton=goopElement('button','Watch party');partyButton.title='Watch together: others follow your play, pause and position';
    partyButton.onclick=()=>void hostParty();actions.append(partyButton);
+   const saved=goopElement('button');const entry={id,type,title:data.title||data.name||item.title||item.name||'Title'};
+   const drawSaved=()=>{const on=inWatchlist(entry);saved.textContent=on?'✓ On your watchlist':'+ Watchlist';saved.setAttribute('aria-pressed',String(on));};
+   saved.onclick=()=>{toggleWatchlist(entry);drawSaved();};drawSaved();actions.append(saved);
    if(type==='movie'){
      const play=goopElement('button','Play movie');play.onclick=()=>{const video=document.getElementById('goopMovieVideo');if(video)video.onended=null;goopPlayMovie(("/api/stream/movie/" + String(id)));};actions.append(play);
    }else{
@@ -10540,7 +10607,7 @@ async function goopOpenMovie(item){
        goopPlayMovie(("/api/stream/tv/" + String(id) + "/" + String(encodeURIComponent(season.value)) + "/" + String(encodeURIComponent(episode.value))));
        // When this episode ends, play the next one (if that is switched on).
        const video=document.getElementById('goopMovieVideo');
-       if(video)video.onended=()=>{if(autoBox.checked&&showOpen()){goopMovieMessage('Up next…');void nextEpisode();}};
+       if(video)video.onended=()=>{if(autoBox.checked&&showOpen()&&goopParty?.role!=='guest')upNextCountdown(()=>{if(showOpen())void nextEpisode();});};
      };
      // The next aired episode, moving on to the next season after the last one.
      async function nextEpisode(){
@@ -10893,7 +10960,21 @@ async function goopReadMangaChapter(index){
    img.onerror=()=>{const err=goopMangaNode('div','Page '+(i+1)+' could not load. The Manga image host or proxy may be blocking the request.','manga-page-fail');img.replaceWith(err)};
    reader.append(img);
   });content.append(reader);
-  const bottom=controls.cloneNode(true);bottom.querySelectorAll('button').forEach((btn,i)=>{btn.onclick=i===0?()=>goopOpenManga({id:current.id,title:current.title}):i===1?()=>goopReadMangaChapter(index-1):()=>goopReadMangaChapter(index+1)});content.append(bottom);
+  // Reading modes: long strip (scroll), one page at a time, or right-to-left (manga order).
+  const modeSel=goopMangaNode('select');modeSel.setAttribute('aria-label','Reading mode');
+  [['strip','Long strip'],['single','One page at a time'],['rtl','Right to left']].forEach(([v,l])=>modeSel.add(new Option(l,v)));
+  try{modeSel.value=localStorage.getItem('goop-manga-mode')||'strip'}catch{}
+  const pageLabel=goopMangaNode('span',undefined,'manga-label');let page=0;
+  const imgs=()=>[...reader.children];
+  const show=()=>{const mode=modeSel.value;reader.dataset.mode=mode;imgs().forEach((el,i)=>el.hidden=mode!=='strip'&&i!==page);pageLabel.textContent=mode==='strip'?'':'Page '+(page+1)+' of '+imgs().length;};
+  const turn=dir=>{const n=imgs().length;page=Math.min(n-1,Math.max(0,page+dir));show();goopMangaOverlay.scrollTop=0;};
+  reader.onclick=ev=>{if(modeSel.value==='strip')return;const right=ev.offsetX>reader.clientWidth/2;turn((right?1:-1)*(modeSel.value==='rtl'?-1:1));};
+  const keys=ev=>{if(!reader.isConnected){document.removeEventListener('keydown',keys);return;}if(modeSel.value==='strip'||/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName))return;
+    if(ev.key==='ArrowRight'){ev.preventDefault();turn(modeSel.value==='rtl'?-1:1);}if(ev.key==='ArrowLeft'){ev.preventDefault();turn(modeSel.value==='rtl'?1:-1);}};
+  document.addEventListener('keydown',keys);
+  modeSel.onchange=()=>{try{localStorage.setItem('goop-manga-mode',modeSel.value)}catch{};page=0;show();};
+  controls.append(modeSel,pageLabel);show();
+  const bottom=controls.cloneNode(true);bottom.querySelector('select')?.remove();bottom.querySelector('.manga-label')?.remove();bottom.querySelectorAll('button').forEach((btn,i)=>{btn.onclick=i===0?()=>goopOpenManga({id:current.id,title:current.title}):i===1?()=>goopReadMangaChapter(index-1):()=>goopReadMangaChapter(index+1)});content.append(bottom);
   goopMangaOverlay.scrollTop=0;
  }catch(e){if(ticket===goopMangaSession)goopMangaMessage('Chapter failed to load: '+e.message+'. Check the Manga gateway chapter/pages endpoint.')}
 }
@@ -10967,7 +11048,53 @@ async function goopResolveYouTubeVideo(track,title,artist){
  if(match&&GOOP_VIDEO_ID.test(String(match.id)))return String(match.id);
  throw Error('No matching YouTube Music video was found for this catalog entry');
 }
-async function goopOpenMusic(track){
+let goopMusicQueue=[];
+const PLAYLISTS_KEY='goop-playlists';
+const songOf=(track)=>({title:String(track?.title||track?.name||track?.track?.title||'Untitled').slice(0,140),artist:String(typeof track?.artist==='string'?track.artist:(track?.artist?.name||track?.track?.artist||'')).slice(0,100),id:String(track?.id??track?.track?.id??'').slice(0,40)});
+function readPlaylists(){try{const v=JSON.parse(localStorage.getItem(PLAYLISTS_KEY)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch{return {}}}
+function writePlaylists(v){try{localStorage.setItem(PLAYLISTS_KEY,JSON.stringify(v))}catch{toast('Could not save the playlist (storage full?)')}}
+function addToPlaylist(track){
+  const body=openDialog('Add to a playlist'),lists=readPlaylists(),song=songOf(track);
+  const names=Object.keys(lists);
+  for(const n of names){const b=btn(n+' ('+lists[n].length+')',()=>{const l=readPlaylists();l[n]=[...(l[n]||[]),song].slice(0,200);writePlaylists(l);toast('Added to '+n);$('playerDialog').close();});body.append(b);}
+  const input=document.createElement('input');input.className='field';input.placeholder='New playlist name';input.maxLength=40;
+  body.append(input,btn('Create and add',()=>{const n=input.value.trim();if(!n)throw Error('Type a name first.');const l=readPlaylists();l[n]=[...(l[n]||[]),song];writePlaylists(l);toast('Added to '+n);$('playerDialog').close();}));
+}
+function openPlaylists(){
+  const body=openDialog('My playlists'),lists=readPlaylists(),names=Object.keys(lists);
+  if(!names.length){body.append(goopMusicText('p','No playlists yet. Open a song and press "Add to playlist".'));return;}
+  for(const n of names){
+    const box=document.createElement('details');const head=document.createElement('summary');head.textContent=n+' · '+lists[n].length+' songs';box.append(head);
+    const row=document.createElement('div');row.className='gameActions';
+    row.append(btn('Play all',()=>{const [first,...rest]=lists[n];if(!first)return;goopMusicQueue=rest;$('playerDialog').close();void goopOpenMusic(first);}),
+      btn('Shuffle',()=>{const s=[...lists[n]].sort(()=>Math.random()-.5);const [first,...rest]=s;if(!first)return;goopMusicQueue=rest;$('playerDialog').close();void goopOpenMusic(first);}),
+      btn('Delete playlist',()=>{if(!confirm('Delete the playlist "'+n+'"?'))return;const l=readPlaylists();delete l[n];writePlaylists(l);$('playerDialog').close();openPlaylists();}));
+    box.append(row);
+    lists[n].forEach((s,i)=>{const p=document.createElement('p');p.className='playlistSong';const play=btn('▶',()=>{goopMusicQueue=lists[n].slice(i+1);$('playerDialog').close();void goopOpenMusic(s);});
+      const rm=btn('✕',()=>{const l=readPlaylists();l[n].splice(i,1);writePlaylists(l);$('playerDialog').close();openPlaylists();});rm.title='Remove from playlist';
+      p.append(play,' '+s.title+(s.artist?' – '+s.artist:'')+' ',rm);box.append(p);});
+    body.append(box);
+  }
+}
+async function showLyrics(track,holder){
+  const song=songOf(track);holder.hidden=false;holder.replaceChildren(goopMusicText('p','Looking for lyrics…'));
+  try{
+    // Lyrics come from LRCLIB, a free public lyrics database. Only the song title and artist are sent.
+    const u='https://lrclib.net/api/get?track_name='+encodeURIComponent(song.title)+'&artist_name='+encodeURIComponent(song.artist);
+    let r=await fetch(u,{signal:AbortSignal.timeout(12000)});
+    let d=r.ok?await r.json():null;
+    if(!d){r=await fetch('https://lrclib.net/api/search?q='+encodeURIComponent(song.title+' '+song.artist),{signal:AbortSignal.timeout(12000)});const list=r.ok?await r.json():[];d=Array.isArray(list)?list.find(x=>x.syncedLyrics||x.plainLyrics):null;}
+    if(!d||!(d.syncedLyrics||d.plainLyrics)){holder.replaceChildren(goopMusicText('p','No lyrics found for this song.'));return;}
+    const lines=d.syncedLyrics?d.syncedLyrics.split('\n').map(l=>{const m=l.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s?(.*)$/);return m?{t:+m[1]*60+ +m[2],text:m[3]}:null}).filter(Boolean):d.plainLyrics.split('\n').map(text=>({t:null,text}));
+    const els=lines.map(l=>{const p=goopMusicText('p',l.text||'♪');p.className='lyricLine';return p;});holder.replaceChildren(...els);
+    if(d.syncedLyrics){const tick=setInterval(()=>{
+      if(!holder.isConnected){clearInterval(tick);return;}
+      const now=goopYouTubePlayer?.getCurrentTime?.()||0;let at=-1;lines.forEach((l,i)=>{if(l.t<=now+.2)at=i;});
+      els.forEach((e,i)=>e.classList.toggle('now',i===at));if(at>=0&&!holder.matches(':hover'))els[at].scrollIntoView({block:'center',behavior:'smooth'});
+    },500);}
+  }catch(e){holder.replaceChildren(goopMusicText('p','Could not load lyrics: '+(e.message||e)));}
+}
+async function goopOpenMusic(track,startMini=false){
  goopCloseMusic();
  const generation=++goopMusicGeneration;
  const title=String(track?.title||track?.name||track?.track?.title||'Untitled');
@@ -11007,10 +11134,23 @@ async function goopOpenMusic(track){
  external.style.cssText='text-decoration:none;display:inline-flex;align-items:center';
  external.hidden=true;
  actions.append(retry,external);
- card.append(actions);
+ // Queue, playlists, lyrics and a mini player that keeps playing while you use the rest of Goop.
+ const mini=goopMusicText('button','Minimize');mini.type='button';mini.className='btn';mini.title='Keep playing in a small player while you browse';
+ mini.onclick=()=>{const on=!overlay.classList.contains('mini');overlay.classList.toggle('mini',on);mini.textContent=on?'Expand':'Minimize';};
+ const queueBtn=goopMusicText('button','Play next…');queueBtn.type='button';queueBtn.className='btn';queueBtn.title='Search for a song to play after this one';
+ queueBtn.onclick=()=>{const q=prompt('Song to play next (title and artist):');if(!q)return;void (async()=>{try{
+   const r=await fetch(goopMusicURL('/api/music/search?q='+encodeURIComponent(q)+'&source=ytm&limit=5'),{cache:'no-store'});const d=await r.json();const hit=(d.items||[])[0];
+   if(!hit)throw Error('No song found.');goopMusicQueue.push(songOf(hit));info.textContent='Added "'+songOf(hit).title+'" · '+goopMusicQueue.length+' up next';}catch(e){info.textContent='Could not queue: '+e.message;}})();};
+ const skip=goopMusicText('button','Skip ⏭');skip.type='button';skip.className='btn';skip.onclick=()=>{if(!goopMusicQueue.length){info.textContent='Nothing is queued.';return;}void goopOpenMusic(goopMusicQueue.shift(),overlay.classList.contains('mini'));};
+ const add=goopMusicText('button','Add to playlist');add.type='button';add.className='btn';add.onclick=()=>addToPlaylist(track);
+ const lyricsBox=document.createElement('div');lyricsBox.className='lyrics';lyricsBox.hidden=true;
+ const lyrics=goopMusicText('button','Lyrics');lyrics.type='button';lyrics.className='btn';lyrics.onclick=()=>{if(!lyricsBox.hidden&&lyricsBox.childElementCount){lyricsBox.hidden=true;return;}void showLyrics(track,lyricsBox);};
+ actions.append(mini,queueBtn,skip,add,lyrics);
+ card.append(actions,lyricsBox);
+ if(startMini){overlay.classList.add('mini');mini.textContent='Expand';}
  overlay.append(card);
  document.body.append(overlay);
- overlay.addEventListener('click',event=>{if(event.target===overlay)goopCloseMusic()});
+ overlay.addEventListener('click',event=>{if(event.target===overlay&&!overlay.classList.contains('mini'))goopCloseMusic()});
  const current=()=>generation===goopMusicGeneration && document.getElementById('goopMusicOverlay')===overlay;
  let videoId='';
  async function start(){
@@ -11039,7 +11179,8 @@ async function goopOpenMusic(track){
       },
       onStateChange:event=>{
        if(!current())return;
-       if(event.data===YT.PlayerState.PLAYING)info.textContent='Playing through YouTube';
+       if(event.data===YT.PlayerState.ENDED&&goopMusicQueue.length){const nextTrack=goopMusicQueue.shift();void goopOpenMusic(nextTrack,overlay.classList.contains('mini'));return;}
+       if(event.data===YT.PlayerState.PLAYING)info.textContent='Playing through YouTube'+(goopMusicQueue.length?' · '+goopMusicQueue.length+' up next':'');
        else if(event.data===YT.PlayerState.PAUSED)info.textContent='Paused';
       },
       onError:event=>{
@@ -11132,6 +11273,7 @@ if(id==='games'){gameSource='ugs';const sel=document.createElement('select');sel
  return;
 }
 const search=toolSearch('Search '+id+'…');let timer;search.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>mediaSearch(id,search.value),350)};let btn=document.createElement('button');btn.className='btn';btn.textContent='Open server';btn.onclick=()=>{const u=apiBase(id+'Base');if(u)window.open(u,'_blank','noopener,noreferrer');else toast('Configure this backend in Settings')};$('categoryTools').append(search,btn);
+if(id==='music'){const pl=document.createElement('button');pl.className='btn';pl.textContent='My playlists';pl.onclick=()=>openPlaylists();$('categoryTools').append(pl);}
 if(id==='movies'){const join=document.createElement('button');join.className='btn';join.textContent='Join watch party';join.onclick=()=>{
   const body=openDialog('Join a watch party'),input=document.createElement('input');input.placeholder='Party code';input.maxLength=8;input.setAttribute('aria-label','Party code');
   const go=document.createElement('button');go.type='button';go.className='btn';go.textContent='Join';
@@ -11767,6 +11909,21 @@ function showTour(force=false){
     +'html.goopCompact .shell{font-size:.92rem}html.goopCompact .top{height:58px}html.goopCompact .tile{padding:12px}html.goopCompact .hero-title{font-size:1.8rem;margin:10px 0}html.goopCompact section h2{margin:12px 0 6px}';
   document.head.append(style);
 }
+
+{
+  const sec=homeSection('watchlist','Your watchlist','watching');drawWatchlist();
+  const style=document.createElement('style');
+  style.textContent='.upNext{position:absolute;right:14px;bottom:60px;background:rgba(0,0,0,.8);color:#fff;padding:10px 12px;border-radius:10px;display:flex;gap:8px;align-items:center;z-index:5}'
+    +'.partyPanel{border:1px solid var(--line,#2a3a30);border-radius:12px;padding:10px;margin-top:10px;display:grid;gap:8px}.partyLog{max-height:180px;overflow-y:auto;font-size:.92rem}.partyLog p{margin:3px 0}'
+    +'.partyEmoji{display:flex;gap:4px;flex-wrap:wrap}.partyEmoji button{font-size:1.2rem;padding:2px 6px}.partySay{display:flex;gap:6px;flex-wrap:wrap}.partySay input{flex:1;min-width:120px}.partySay .partyName{flex:0 1 130px}'
+    +'.floatEmoji{position:absolute;bottom:40px;font-size:2rem;pointer-events:none;animation:goopFloat 3s ease-out forwards;z-index:6}@keyframes goopFloat{to{transform:translateY(-220px);opacity:0}}'
+    +'#goopMusicOverlay.mini{inset:auto 16px 16px auto!important;width:340px;max-width:calc(100vw - 32px);background:transparent!important;padding:0!important;display:block!important;overflow:visible!important}'
+    +'#goopMusicOverlay.mini section{padding:10px!important;gap:6px!important}#goopMusicOverlay.mini h2,#goopMusicOverlay.mini .lyrics{display:none}#goopMusicOverlay.mini strong{font-size:14px!important}'
+    +'.lyrics{max-height:260px;overflow-y:auto;line-height:1.5;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,.25)}.lyricLine{margin:2px 0;opacity:.7}.lyricLine.now{opacity:1;font-weight:700;color:#86efac}'
+    +'.playlistSong{margin:4px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.playlistSong .btn{padding:2px 8px}'
+    +'.manga-reader[data-mode=single] img,.manga-reader[data-mode=rtl] img{cursor:pointer;max-height:88vh;object-fit:contain}';
+  document.head.append(style);
+}
 buildExtrasSettings();applyLook();drawTools();drawSavedTabs();
 setTimeout(()=>{void drawGameOfDay();void drawTopRated();},0);
 setTimeout(()=>showTour(),1200);
@@ -11778,7 +11935,7 @@ homeController = {
     show(section) {
       if (goopMovieOverlay) goopCloseMovie();
       if (goopMangaOverlay) goopCloseManga();
-      if (document.getElementById('goopMusicOverlay')) goopCloseMusic();
+      if (document.getElementById('goopMusicOverlay') && !document.getElementById('goopMusicOverlay').classList.contains('mini')) goopCloseMusic();
       if (section === 'home') { ++goopSearchSequence; view('home'); renderBookmarks(); }
       else if (section === 'settings') { ++goopSearchSequence; view('settings'); syncSettings(); void drawStatus(); }
       else openCategory(section);
@@ -11787,7 +11944,7 @@ homeController = {
       ++goopSearchSequence;
       if (goopMovieOverlay) goopCloseMovie();
       if (goopMangaOverlay) goopCloseManga();
-      if (document.getElementById('goopMusicOverlay')) goopCloseMusic();
+      if (document.getElementById('goopMusicOverlay') && !document.getElementById('goopMusicOverlay').classList.contains('mini')) goopCloseMusic();
       if (editor.open) editor.close();
       view('home');
     }
