@@ -11203,7 +11203,7 @@ function displayMedia(items,id){let n=$('categoryResults');n.replaceChildren();l
 let goopSearchSequence=0;
 async function mediaSearch(id,term){if(active!=='category'||$('categoryTitle').textContent!==cats.find(c=>c[0]===id)[1])return;const sequence=++goopSearchSequence;const current=()=>sequence===goopSearchSequence&&active==='category'&&$('categoryTitle').textContent===cats.find(c=>c[0]===id)[1];let b=apiBase(id+'Base'),n=$('categoryResults');n.replaceChildren();clearNotice();if(!b){notice('This section needs the Goop backend to be deployed. Amazon S3 cannot run the '+id+' API. The site owner needs to set goop-config.js once; visitors do not configure servers.');return}let path=id==='movies'?'/api/search/multi?query='+encodeURIComponent(term||'popular'):id==='music'?'/api/music/search?q='+encodeURIComponent(term||'popular')+'&source=ytm':settings.mangaSource==='pill'?'/pill/search?title='+encodeURIComponent(term):'/mangadex/search?title='+encodeURIComponent(term);try{await goopReady(id,msg=>{if(current())notice(msg)});if(!current())return;notice('Loading '+id+'…');let data=await fetchJson(new URL(path.replace(/^[/]/,''),b.endsWith('/')?b:b+'/').href);if(!current())return;clearNotice();displayMedia(data,id)}catch(e){if(!current())return;notice('Could not access the '+id+' backend ('+e.message+'). '+(id==='music'?'Test the /music/api/music/search route in your Gateway and check Render logs.':'Check URL, server status, HTTPS and CORS settings.'))}}
 function openCategory(id){if(currentGame)closeCatalogGame();++goopSearchSequence;view('category');highlightSection(id);$('categoryTitle').textContent=cats.find(c=>c[0]===id)[1];$('categoryDesc').textContent=cats.find(c=>c[0]===id)[3];$('categoryTools').replaceChildren();$('categoryResults').replaceChildren();clearNotice();if(id==='chat'||id==='ai'){goopNavigate(id);return;}
-if(id==='games'){gameSource='ugs';const sel=document.createElement('select');sel.className='field';Object.entries(sources).forEach(([k,s])=>sel.add(new Option(s.label,k)));sel.value=gameSource;sel.onchange=()=>{gameSource=sel.value;showGames(search.value)};const search=toolSearch('Find a game…');search.oninput=()=>showGames(search.value);const sort=document.createElement('select');sort.className='field';sort.setAttribute('aria-label','Sort games');[['default','Catalog order'],['az','A to Z'],['za','Z to A'],['favs','Favorites first'],['recent','Recently played first']].forEach(([v,l])=>sort.add(new Option(l,v)));sort.value=gameSort;sort.onchange=()=>{gameSort=sort.value;showGames(search.value)};const favOnly=document.createElement('button');favOnly.type='button';favOnly.className='btn';favOnly.textContent='Favorites only';favOnly.setAttribute('aria-pressed',String(gameFavOnly));favOnly.onclick=()=>{gameFavOnly=!gameFavOnly;favOnly.setAttribute('aria-pressed',String(gameFavOnly));showGames(search.value)};const cat=document.createElement('select');cat.className='field';cat.setAttribute('aria-label','Game type');cat.title='Sorted by guessing from each game\'s name';Object.entries(GAME_TYPES).forEach(([k,v])=>cat.add(new Option(v.label,k)));cat.value=gameCategory;cat.onchange=()=>{gameCategory=cat.value;showGames(search.value)};$('categoryTools').append(cat);const rnd=document.createElement('button');rnd.type='button';rnd.className='btn';rnd.textContent='Random game';rnd.onclick=()=>Promise.resolve().then(async()=>{const list=await catalog(gameSource);if(!list.length)throw Error('No games loaded yet');const g=list[Math.floor(Math.random()*list.length)];await openGame({source:gameSource,name:g.name})}).catch(e=>toast(e.message));$('categoryTools').append(sel,search,sort,favOnly,rnd);showGames();return}if(id==='blox'){
+if(id==='games'){gameSource='ugs';const sel=document.createElement('select');sel.className='field';Object.entries(sources).forEach(([k,s])=>sel.add(new Option(s.label,k)));sel.value=gameSource;sel.onchange=()=>{gameSource=sel.value;showGames(search.value)};const search=toolSearch('Find a game…');search.oninput=()=>showGames(search.value);const sort=document.createElement('select');sort.className='field';sort.setAttribute('aria-label','Sort games');[['default','Catalog order'],['az','A to Z'],['za','Z to A'],['favs','Favorites first'],['recent','Recently played first']].forEach(([v,l])=>sort.add(new Option(l,v)));sort.value=gameSort;sort.onchange=()=>{gameSort=sort.value;showGames(search.value)};const favOnly=document.createElement('button');favOnly.type='button';favOnly.className='btn';favOnly.textContent='Favorites only';favOnly.setAttribute('aria-pressed',String(gameFavOnly));favOnly.onclick=()=>{gameFavOnly=!gameFavOnly;favOnly.setAttribute('aria-pressed',String(gameFavOnly));showGames(search.value)};const cat=document.createElement('select');cat.className='field';cat.setAttribute('aria-label','Game type');cat.title='Sorted by guessing from each game\'s name';Object.entries(GAME_TYPES).forEach(([k,v])=>cat.add(new Option(v.label,k)));cat.value=gameCategory;cat.onchange=()=>{gameCategory=cat.value;showGames(search.value)};const rnd=document.createElement('button');rnd.type='button';rnd.className='btn';rnd.textContent='Random game';rnd.onclick=()=>Promise.resolve().then(async()=>{const list=await catalog(gameSource);if(!list.length)throw Error('No games loaded yet');const g=list[Math.floor(Math.random()*list.length)];await openGame({source:gameSource,name:g.name})}).catch(e=>toast(e.message));$('categoryTools').append(sel,search,sort,cat,favOnly,rnd);showGames();return}if(id==='blox'){
  const info=goopElement('p','Checking GoopBlox server…');
  info.className='muted';
  $('categoryTools').append(info);
@@ -11288,7 +11288,7 @@ for(const k of fields)$(k).addEventListener('change',updateSettings);
 $('exportSettings').onclick=()=>{let blob=new Blob([JSON.stringify({settings,bookmarks},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='goop-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('clearData').onclick=()=>{if(!confirm('Reset all Goop settings and bookmarks?'))return;settings={...defaults};bookmarks=[];gameCache={};save();syncSettings();renderBookmarks();toast('Goop data reset')};
 
-const standaloneGames=[{"name": "2048"}, {"name": "Snake"}, {"name": "Tic Tac Toe"}];
+const standaloneGames=[{"name": "2048"}, {"name": "Snake"}, {"name": "Tic Tac Toe"}, {"name": "Goop Flap"}, {"name": "Minesweeper"}, {"name": "Goop Word"}, {"name": "Sudoku"}];
 sources.offline={label:'Built-in games',owner:'',file:''};
 const originalShowGames=showGames;
 showGames=async function(q=''){
@@ -11297,13 +11297,13 @@ showGames=async function(q=''){
  const n=$('categoryResults');n.replaceChildren();
  standaloneGames.filter(g=>g.name.toLowerCase().includes(q.toLowerCase())).forEach(g=>{
   n.append(makeResult(g.name,'Plays in Goop','',null,()=>{
-   goopNavigate('game-'+g.name.toLowerCase().replaceAll(' ','-'));
+   goopNavigate(builtin[g.name]);
   }));
  });
  if(!n.childElementCount)notice('No matching built-in games.');
 };
 
-const builtin={'2048':'game-2048',Snake:'game-snake','Tic Tac Toe':'game-tic-tac-toe'};
+const builtin={'2048':'game-2048',Snake:'game-snake','Tic Tac Toe':'game-tic-tac-toe','Goop Flap':'game-flap',Minesweeper:'game-mines','Goop Word':'game-word',Sudoku:'game-sudoku'};
 const multiplayer=[{name:'skribbl.io',url:'https://skribbl.io/'},{name:'Gartic Phone',url:'https://garticphone.com/'}];
 sources.multiplayer={label:'Multiplayer'};
 const idOf=g=>JSON.stringify([g.source,g.name]);
@@ -11343,6 +11343,7 @@ function gameTools(host,g,error=()=>''){
   // Thumbs up or down, one per visitor; ratings nudge Trending.
   const up=btn('👍',()=>rateGame(g,1)),down=btn('👎',()=>rateGame(g,-1));up.title='I like this game';down.title='Not for me';
   up.dataset.rate='1';down.dataset.rate='-1';bar.append(up,down,btn('Ask AI about this game',()=>askAboutGame(g)));
+  if(g.source==='offline'&&BOARDS_FOR[g.name])bar.append(btn('🏆 Leaderboard',()=>openLeaderboard(g.name)));
   const show=r=>{if(!r)return;up.textContent='👍 '+r.up;down.textContent='👎 '+r.down;up.classList.toggle('primary',r.mine===1);down.classList.toggle('primary',r.mine===-1);};
   bar.showRating=show;
   const tip=document.createElement('details');tip.className='controlsTip';
@@ -11924,6 +11925,43 @@ function showTour(force=false){
     +'.manga-reader[data-mode=single] img,.manga-reader[data-mode=rtl] img{cursor:pointer;max-height:88vh;object-fit:contain}';
   document.head.append(style);
 }
+
+// ----- Leaderboards for the built-in games -----
+const BOARDS_FOR={'2048':[['2048','Score']],Snake:[['snake','Score']],'Goop Flap':[['flap','Score']],'Goop Word':[['word','Win streak']],
+  Minesweeper:[['mines-easy','Easy (time)'],['mines-medium','Medium (time)']],Sudoku:[['sudoku-easy','Easy (time)'],['sudoku-medium','Medium (time)'],['sudoku-hard','Hard (time)']]};
+const LOWER=b=>/^(mines|sudoku)-/.test(b);
+const showScore=(b,s)=>LOWER(b)?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):String(s);
+window.goopScore=(board,score,lower=false)=>{
+  if(!Number.isSafeInteger(score)||score<=0)return;
+  const key='goop-best:'+board,old=Number(localStorage.getItem(key)||0);
+  if(!old||(lower?score<old:score>old)){try{localStorage.setItem(key,String(score))}catch{}if(old)toast('🏅 New personal best: '+showScore(board,score));}
+};
+async function openLeaderboard(name){
+  const boards=BOARDS_FOR[name];const body=openDialog('🏆 '+name+' leaderboard');
+  const pick=document.createElement('select');pick.className='field';boards.forEach(([b,l])=>pick.add(new Option(l,b)));if(boards.length===1)pick.hidden=true;
+  const list=document.createElement('ol');list.className='leaderList';const mine=document.createElement('p');
+  const nameBox=document.createElement('input');nameBox.className='field';nameBox.placeholder='Name for the leaderboard';nameBox.maxLength=20;
+  try{nameBox.value=localStorage.getItem('goop-party-name')||''}catch{}
+  const submit=btn('Submit my best',async()=>{
+    const best=Number(localStorage.getItem('goop-best:'+pick.value)||0);if(!best)throw Error('Play a round first: you have no score on this board yet.');
+    const n=nameBox.value.trim();if(!n){nameBox.focus();throw Error('Type a name first.');}
+    try{localStorage.setItem('goop-party-name',n)}catch{}
+    const r=await fetch(playsBase()+'/api/plays/score',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({board:pick.value,name:n,score:best,voter:visitorId()})});
+    const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Could not submit (HTTP '+r.status+')');draw(d);toast('Score submitted');
+  });
+  const note=document.createElement('small');note.className='muted';note.textContent='Scores are kept per device. Be fair: obviously fake scores are removed.';
+  body.append(pick,list,mine,nameBox,submit,note);
+  function draw(d){
+    list.replaceChildren(...(d.top.length?d.top.map(x=>{const li=document.createElement('li');li.textContent=x.name+' — '+showScore(d.board,x.score);return li;}):[Object.assign(document.createElement('li'),{textContent:'No scores yet. Be the first!'})]));
+    const best=Number(localStorage.getItem('goop-best:'+d.board)||0);
+    mine.textContent='Your best on this device: '+(best?showScore(d.board,best):'none yet')+(d.mine?' · on the board: '+showScore(d.board,d.mine.score):'');
+  }
+  async function load(){list.replaceChildren(Object.assign(document.createElement('li'),{textContent:'Loading…'}));
+    try{const r=await fetch(playsBase()+'/api/plays/scores?board='+encodeURIComponent(pick.value)+'&voter='+visitorId(),{signal:AbortSignal.timeout(15000)});const d=await r.json();if(!r.ok)throw Error(d.error||'HTTP '+r.status);draw(d);}
+    catch(e){list.replaceChildren(Object.assign(document.createElement('li'),{textContent:'Could not load the leaderboard: '+e.message}));}}
+  pick.onchange=load;void load();
+}
+{const st=document.createElement('style');st.textContent='.leaderList{padding-left:24px;line-height:1.8;min-height:40px}';document.head.append(st);}
 buildExtrasSettings();applyLook();drawTools();drawSavedTabs();
 setTimeout(()=>{void drawGameOfDay();void drawTopRated();},0);
 setTimeout(()=>showTour(),1200);
@@ -13329,7 +13367,7 @@ $('joinVoice').onclick=()=>{voiceKey='';void voice.join(selection.id);};
 ;
 window.goopPrograms["game-2048"] = function(root, signal) {
 const find = id => root.querySelector('#'+id);
-let a,score;const b=find('board');function reset(){a=Array.from({length:4},()=>Array(4).fill(0));score=0;spawn();spawn();render()}function spawn(){let free=[];a.forEach((row,y)=>row.forEach((v,x)=>{if(!v)free.push([y,x])}));if(!free.length)return;let [y,x]=free[Math.random()*free.length|0];a[y][x]=Math.random()<.9?2:4}function combine(row){let vals=row.filter(Boolean),out=[];for(let i=0;i<vals.length;i++){if(vals[i]===vals[i+1]){out.push(vals[i]*2);score+=vals[i]*2;i++}else out.push(vals[i])}while(out.length<4)out.push(0);return out}function move(key){let old=JSON.stringify(a);for(let i=0;i<4;i++){let v;if(key==='ArrowLeft'||key==='ArrowRight'){v=a[i].slice();if(key==='ArrowRight')v.reverse();v=combine(v);if(key==='ArrowRight')v.reverse();a[i]=v}else{v=a.map(r=>r[i]);if(key==='ArrowDown')v.reverse();v=combine(v);if(key==='ArrowDown')v.reverse();v.forEach((x,j)=>a[j][i]=x)}}if(JSON.stringify(a)!==old){spawn();render()}}function render(){try{localStorage.setItem('goop-save:game-2048',JSON.stringify({board:a,score}));}catch{}b.replaceChildren();a.flat().forEach(v=>{const el=document.createElement('div');el.className='cell';el.style.cssText='width:78px;height:78px;background:'+(v?'#326e40':'#162c1c')+';font-size:'+(v>1000?'21':'27')+'px';el.textContent=v||'';b.append(el)});find('score').textContent=score}document.addEventListener('keydown',e=>{if(root.hidden||document.body.classList.contains('webFocused')||e.target.closest('input,textarea,dialog'))return;let k={w:'ArrowUp',s:'ArrowDown',a:'ArrowLeft',d:'ArrowRight'}[e.key]||e.key;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k)){e.preventDefault();move(k)}},{signal});let start;root.addEventListener('touchstart',e=>{start=[e.touches[0].clientX,e.touches[0].clientY]},{passive:true});root.addEventListener('touchend',e=>{if(!start)return;let x=e.changedTouches[0].clientX-start[0],y=e.changedTouches[0].clientY-start[1];if(Math.max(Math.abs(x),Math.abs(y))<25)return;move(Math.abs(x)>Math.abs(y)?(x>0?'ArrowRight':'ArrowLeft'):(y>0?'ArrowDown':'ArrowUp'));start=null});let saved;try{saved=JSON.parse(localStorage.getItem('goop-save:game-2048'));}catch{}
+let a,score;const b=find('board');function reset(){a=Array.from({length:4},()=>Array(4).fill(0));score=0;spawn();spawn();render()}function spawn(){let free=[];a.forEach((row,y)=>row.forEach((v,x)=>{if(!v)free.push([y,x])}));if(!free.length)return;let [y,x]=free[Math.random()*free.length|0];a[y][x]=Math.random()<.9?2:4}function combine(row){let vals=row.filter(Boolean),out=[];for(let i=0;i<vals.length;i++){if(vals[i]===vals[i+1]){out.push(vals[i]*2);score+=vals[i]*2;i++}else out.push(vals[i])}while(out.length<4)out.push(0);return out}function move(key){let old=JSON.stringify(a);for(let i=0;i<4;i++){let v;if(key==='ArrowLeft'||key==='ArrowRight'){v=a[i].slice();if(key==='ArrowRight')v.reverse();v=combine(v);if(key==='ArrowRight')v.reverse();a[i]=v}else{v=a.map(r=>r[i]);if(key==='ArrowDown')v.reverse();v=combine(v);if(key==='ArrowDown')v.reverse();v.forEach((x,j)=>a[j][i]=x)}}if(JSON.stringify(a)!==old){spawn();render()}}function render(){try{localStorage.setItem('goop-save:game-2048',JSON.stringify({board:a,score}));}catch{}b.replaceChildren();a.flat().forEach(v=>{const el=document.createElement('div');el.className='cell';el.style.cssText='width:78px;height:78px;background:'+(v?'#326e40':'#162c1c')+';font-size:'+(v>1000?'21':'27')+'px';el.textContent=v||'';b.append(el)});find('score').textContent=score;window.goopScore?.('2048',score)}document.addEventListener('keydown',e=>{if(root.hidden||document.body.classList.contains('webFocused')||e.target.closest('input,textarea,dialog'))return;let k={w:'ArrowUp',s:'ArrowDown',a:'ArrowLeft',d:'ArrowRight'}[e.key]||e.key;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k)){e.preventDefault();move(k)}},{signal});let start;root.addEventListener('touchstart',e=>{start=[e.touches[0].clientX,e.touches[0].clientY]},{passive:true});root.addEventListener('touchend',e=>{if(!start)return;let x=e.changedTouches[0].clientX-start[0],y=e.changedTouches[0].clientY-start[1];if(Math.max(Math.abs(x),Math.abs(y))<25)return;move(Math.abs(x)>Math.abs(y)?(x>0?'ArrowRight':'ArrowLeft'):(y>0?'ArrowDown':'ArrowUp'));start=null});let saved;try{saved=JSON.parse(localStorage.getItem('goop-save:game-2048'));}catch{}
 if(saved?.board?.length===4 && saved.board.every(row=>Array.isArray(row)&&row.length===4&&row.every(n=>Number.isSafeInteger(n)&&n>=0)) && Number.isSafeInteger(saved.score)){a=saved.board;score=saved.score;render();}else reset();
 root.querySelector('[data-game-reset]').onclick=reset;
 
@@ -13337,7 +13375,7 @@ root.querySelector('[data-game-reset]').onclick=reset;
 ;
 window.goopPrograms["game-snake"] = function(root, signal) {
 const find = id => root.querySelector('#'+id);
-const c=find('game'),ctx=c.getContext('2d'),N=20;let snake,dir,next,food,score,alive;function place(){do{food=[Math.floor(Math.random()*N),Math.floor(Math.random()*N)]}while(snake.some(p=>p[0]===food[0]&&p[1]===food[1]))}function restart(){snake=[[10,10],[9,10],[8,10]];dir=[1,0];next=dir;score=0;alive=true;find('score').textContent=score;place();draw()}function input(x,y){if(x!==-dir[0]||y!==-dir[1])next=[x,y]}document.addEventListener('keydown',e=>{if(root.hidden||document.body.classList.contains('webFocused')||e.target.closest('input,textarea,dialog'))return;let m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]}[e.key];if(m){e.preventDefault();input(...m)}},{signal});let start; c.addEventListener('touchstart',e=>{start=[e.touches[0].clientX,e.touches[0].clientY]},{passive:true});c.addEventListener('touchend',e=>{if(!start)return;let x=e.changedTouches[0].clientX-start[0],y=e.changedTouches[0].clientY-start[1];if(Math.max(Math.abs(x),Math.abs(y))<20)return;Math.abs(x)>Math.abs(y)?input(Math.sign(x),0):input(0,Math.sign(y));start=null});function draw(){ctx.fillStyle='#071009';ctx.fillRect(0,0,400,400);ctx.fillStyle='#b9ffce';ctx.fillRect(food[0]*20+3,food[1]*20+3,14,14);snake.forEach((p,i)=>{ctx.fillStyle=i===0?'#b2ffbd':'#3acd6c';ctx.fillRect(p[0]*20+1,p[1]*20+1,18,18)});if(!alive){ctx.fillStyle='#fff';ctx.font='bold 28px sans-serif';ctx.textAlign='center';ctx.fillText('Game Over',200,190)}}function tick(){if(!alive||root.hidden||document.body.classList.contains('webFocused')||document.hidden)return;dir=next;const h=[snake[0][0]+dir[0],snake[0][1]+dir[1]];const eat=h[0]===food[0]&&h[1]===food[1];if(h.some(v=>v<0||v>=20)||snake.slice(0,eat?undefined:-1).some(p=>p[0]===h[0]&&p[1]===h[1])){alive=false;draw();return}snake.unshift(h);if(eat){score++;find('score').textContent=score;place()}else snake.pop();draw()}restart();const clock=setInterval(tick,130);signal.addEventListener('abort',()=>clearInterval(clock),{once:true});
+const c=find('game'),ctx=c.getContext('2d'),N=20;let snake,dir,next,food,score,alive;function place(){do{food=[Math.floor(Math.random()*N),Math.floor(Math.random()*N)]}while(snake.some(p=>p[0]===food[0]&&p[1]===food[1]))}function restart(){snake=[[10,10],[9,10],[8,10]];dir=[1,0];next=dir;score=0;alive=true;find('score').textContent=score;place();draw()}function input(x,y){if(x!==-dir[0]||y!==-dir[1])next=[x,y]}document.addEventListener('keydown',e=>{if(root.hidden||document.body.classList.contains('webFocused')||e.target.closest('input,textarea,dialog'))return;let m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]}[e.key];if(m){e.preventDefault();input(...m)}},{signal});let start; c.addEventListener('touchstart',e=>{start=[e.touches[0].clientX,e.touches[0].clientY]},{passive:true});c.addEventListener('touchend',e=>{if(!start)return;let x=e.changedTouches[0].clientX-start[0],y=e.changedTouches[0].clientY-start[1];if(Math.max(Math.abs(x),Math.abs(y))<20)return;Math.abs(x)>Math.abs(y)?input(Math.sign(x),0):input(0,Math.sign(y));start=null});function draw(){ctx.fillStyle='#071009';ctx.fillRect(0,0,400,400);ctx.fillStyle='#b9ffce';ctx.fillRect(food[0]*20+3,food[1]*20+3,14,14);snake.forEach((p,i)=>{ctx.fillStyle=i===0?'#b2ffbd':'#3acd6c';ctx.fillRect(p[0]*20+1,p[1]*20+1,18,18)});if(!alive){ctx.fillStyle='#fff';ctx.font='bold 28px sans-serif';ctx.textAlign='center';ctx.fillText('Game Over',200,190)}}function tick(){if(!alive||root.hidden||document.body.classList.contains('webFocused')||document.hidden)return;dir=next;const h=[snake[0][0]+dir[0],snake[0][1]+dir[1]];const eat=h[0]===food[0]&&h[1]===food[1];if(h.some(v=>v<0||v>=20)||snake.slice(0,eat?undefined:-1).some(p=>p[0]===h[0]&&p[1]===h[1])){alive=false;window.goopScore?.('snake',score);draw();return}snake.unshift(h);if(eat){score++;find('score').textContent=score;place()}else snake.pop();draw()}restart();const clock=setInterval(tick,130);signal.addEventListener('abort',()=>clearInterval(clock),{once:true});
 root.querySelector('[data-game-reset]').onclick=restart;
 
 };
@@ -13350,6 +13388,205 @@ root.querySelector('[data-game-reset]').onclick=reset;
 
 };
 ;
+
+/* ===== More built-in games: Goop Flap, Minesweeper, Goop Word, Sudoku ===== */
+(function(){
+const EXTRA={'game-flap':'Goop Flap','game-mines':'Minesweeper','game-word':'Goop Word','game-sudoku':'Sudoku'};
+window.goopBuiltinGames=Object.assign({'game-2048':'2048','game-snake':'Snake','game-tic-tac-toe':'Tic Tac Toe'},EXTRA);
+// Each game gets a screen (template), the same base look as 2048, and its own small stylesheet.
+const baseCss=(document.querySelector('style[data-screen="game-2048"]')||{}).textContent||'';
+const extraCss='.gg{display:grid;justify-items:center;gap:10px}.gg canvas{max-width:100%;border-radius:12px;touch-action:none}.gg .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}'
+ +'.mines{display:grid;gap:2px;user-select:none;touch-action:manipulation}.mines button{width:30px;height:30px;padding:0;font-weight:700;border-radius:4px;font-size:15px}.mines button.open{background:#0f2416;border-color:#1f3b27;cursor:default}'
+ +'.mines .n1{color:#7dd3fc}.mines .n2{color:#86efac}.mines .n3{color:#fca5a5}.mines .n4{color:#c4b5fd}.mines .n5{color:#fdba74}.mines .n6{color:#67e8f9}.mines .boom{background:#7f1d1d}'
+ +'.wordGrid{display:grid;grid-template-columns:repeat(5,52px);gap:6px}.wordGrid div{height:52px;border:2px solid #2f5a3a;border-radius:6px;display:grid;place-items:center;font-size:26px;font-weight:700;text-transform:uppercase}'
+ +'.wordGrid .hit{background:#2f8f4e;border-color:#2f8f4e}.wordGrid .near{background:#a37f1a;border-color:#a37f1a}.wordGrid .miss{background:#2a2f2b;border-color:#2a2f2b}'
+ +'.keys{display:grid;gap:5px}.keys div{display:flex;gap:4px;justify-content:center}.keys button{min-width:30px;height:44px;padding:0 6px;font-weight:700}.keys .hit{background:#2f8f4e}.keys .near{background:#a37f1a}.keys .miss{background:#202522;opacity:.7}'
+ +'.sudoku{display:grid;grid-template-columns:repeat(9,38px);border:2px solid #9ae6b4;width:max-content}.sudoku button{width:38px;height:38px;padding:0;border-radius:0;border:1px solid #2f5a3a;font-size:19px;background:#0d1f13}'
+ +'.sudoku button.given{font-weight:800;color:#e6ffe9}.sudoku button.user{color:#86efac}.sudoku button.sel{background:#245234}.sudoku button.same{background:#173a24}.sudoku button.bad{color:#fca5a5}'
+ +'.sudoku button:nth-child(3n){border-right:2px solid #9ae6b4}.sudoku button:nth-child(9n){border-right:1px solid #2f5a3a}.sudoku .rowEnd{border-bottom:2px solid #9ae6b4}'
+ +'@media (max-width:420px){.sudoku{grid-template-columns:repeat(9,34px)}.sudoku button{width:34px;height:34px}.wordGrid{grid-template-columns:repeat(5,46px)}.wordGrid div{height:46px}}';
+for(const screen of Object.keys(EXTRA)){
+  if(!document.querySelector('template[data-screen="'+screen+'"]')){const t=document.createElement('template');t.dataset.screen=screen;document.body.append(t);}
+  const s=document.createElement('style');s.dataset.screen=screen;s.media='not all';s.textContent=baseCss+extraCss;document.head.append(s);
+}
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
+const button=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b;};
+const keyOk=(root,e)=>!root.hidden&&!document.body.classList.contains('webFocused')&&!e.target.closest('input,textarea,dialog');
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+
+// ---------- Goop Flap: tap or press Space to fly between the pipes ----------
+window.goopPrograms['game-flap']=function(root,signal){
+  const box=el('div',null,'gg');const info=el('p','Space, click or tap to flap');const c=el('canvas');c.width=360;c.height=480;
+  box.append(el('h2','Goop Flap'),info,c);root.append(box);
+  const ctx=c.getContext('2d');let bird,pipes,score,state,frame=0,last=0;
+  let best=Number(localStorage.getItem('goop-best:flap')||0);
+  function reset(){bird={y:220,v:0};pipes=[];score=0;state='ready';draw();}
+  function flap(){if(state==='over'){reset();return;}if(state==='ready')state='play';bird.v=-6.2;}
+  function step(){
+    if(state!=='play')return;
+    bird.v+=.36;bird.y+=bird.v;frame++;
+    if(frame%90===0){const gap=135,top=50+Math.random()*(480-gap-130);pipes.push({x:380,top,gap,passed:false});}
+    for(const p of pipes){p.x-=2.4;if(!p.passed&&p.x+52<80){p.passed=true;score++;}}
+    pipes=pipes.filter(p=>p.x>-60);
+    const hit=bird.y<0||bird.y>462||pipes.some(p=>p.x<96&&p.x+52>64&&(bird.y-12<p.top||bird.y+12>p.top+p.gap));
+    if(hit){state='over';if(score>best){best=score;try{localStorage.setItem('goop-best:flap',String(best))}catch{}}window.goopScore?.('flap',score);}
+  }
+  function draw(){
+    const g=ctx.createLinearGradient(0,0,0,480);g.addColorStop(0,'#0b2a1a');g.addColorStop(1,'#04110a');ctx.fillStyle=g;ctx.fillRect(0,0,360,480);
+    ctx.fillStyle='#3acd6c';for(const p of pipes){ctx.fillRect(p.x,0,52,p.top);ctx.fillRect(p.x,p.top+p.gap,52,480);ctx.fillStyle='#2a9a50';ctx.fillRect(p.x-4,p.top-16,60,16);ctx.fillRect(p.x-4,p.top+p.gap,60,16);ctx.fillStyle='#3acd6c';}
+    ctx.save();ctx.translate(80,bird.y);ctx.rotate(Math.max(-.5,Math.min(1.1,bird.v/10)));
+    ctx.fillStyle='#b9ffce';ctx.beginPath();ctx.ellipse(0,0,17,13,0,0,7);ctx.fill();ctx.fillStyle='#071009';ctx.beginPath();ctx.arc(7,-4,3,0,7);ctx.fill();ctx.restore();
+    ctx.fillStyle='#fff';ctx.font='bold 34px Lexend,system-ui';ctx.textAlign='center';ctx.fillText(String(score),180,60);
+    ctx.font='16px Lexend,system-ui';
+    if(state==='ready')ctx.fillText('Press Space or tap to start',180,300);
+    if(state==='over'){ctx.fillText('Game over · best '+best,180,280);ctx.fillText('Tap or press Space to play again',180,306);}
+  }
+  function loop(t){if(signal.aborted)return;if(!root.hidden&&t-last>14){last=t;step();draw();}requestAnimationFrame(loop);}
+  document.addEventListener('keydown',e=>{if(!keyOk(root,e))return;if(e.key===' '||e.key==='ArrowUp'||e.key==='w'){e.preventDefault();flap();}},{signal});
+  c.addEventListener('pointerdown',e=>{e.preventDefault();flap();},{signal});
+  reset();requestAnimationFrame(loop);
+};
+
+// ---------- Minesweeper ----------
+window.goopPrograms['game-mines']=function(root,signal){
+  const box=el('div',null,'gg');const info=el('p');const grid=el('div',null,'mines');
+  const level=el('select');[['easy','Easy 9×9'],['medium','Medium 16×16']].forEach(([v,l])=>level.add(new Option(l,v)));
+  const flagMode=el('button','🚩 Flag mode: off');flagMode.type='button';let flagging=false;
+  flagMode.onclick=()=>{flagging=!flagging;flagMode.textContent='🚩 Flag mode: '+(flagging?'on':'off');};
+  const row=el('div',null,'row');row.append(level,button('New game',()=>reset()),flagMode);
+  box.append(el('h2','Minesweeper'),info,row,grid,el('small','Click to open a square, right-click (or Flag mode) to flag a mine. Numbers say how many mines touch that square.'));root.append(box);
+  let W,H,M,cells,started,done,timer,seconds;
+  function reset(){
+    clearInterval(timer);seconds=0;started=false;done=false;
+    [W,H,M]=level.value==='medium'?[16,16,40]:[9,9,10];
+    cells=Array.from({length:W*H},()=>({mine:false,open:false,flag:false,n:0}));
+    grid.style.gridTemplateColumns='repeat('+W+',30px)';draw();status();
+  }
+  const around=i=>{const x=i%W,y=i/W|0,out=[];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<W&&ny<H)out.push(ny*W+nx);}return out;};
+  function lay(safe){
+    const keep=new Set([safe,...around(safe)]);let placed=0;
+    while(placed<M){const i=Math.random()*W*H|0;if(keep.has(i)||cells[i].mine)continue;cells[i].mine=true;placed++;}
+    cells.forEach((c,i)=>c.n=around(i).filter(j=>cells[j].mine).length);
+  }
+  function status(text){info.textContent=text||((M-cells.filter(c=>c.flag).length)+' mines left · '+fmt(seconds));}
+  function open(i){
+    const c=cells[i];if(c.open||c.flag||done)return;
+    if(!started){started=true;lay(i);timer=setInterval(()=>{seconds++;if(!done)status();},1000);}
+    if(c.mine){done=true;clearInterval(timer);c.boom=true;cells.forEach(x=>{if(x.mine)x.open=true;});draw();status('💥 Boom! Press New game to try again.');return;}
+    const stack=[i];while(stack.length){const j=stack.pop(),d=cells[j];if(d.open||d.flag)continue;d.open=true;if(!d.n)stack.push(...around(j).filter(k=>!cells[k].open&&!cells[k].mine));}
+    if(cells.every(x=>x.mine||x.open)){done=true;clearInterval(timer);cells.forEach(x=>{if(x.mine)x.flag=true;});draw();status('🎉 Cleared in '+fmt(seconds)+'!');window.goopScore?.('mines-'+level.value,seconds,true);return;}
+    draw();
+  }
+  function flag(i){const c=cells[i];if(c.open||done)return;c.flag=!c.flag;draw();status();}
+  function draw(){
+    grid.replaceChildren(...cells.map((c,i)=>{
+      const b=el('button');b.type='button';
+      if(c.open){b.className='open'+(c.mine?'':' n'+c.n)+(c.boom?' boom':'');b.textContent=c.mine?'💣':c.n||'';}
+      else if(c.flag)b.textContent='🚩';
+      b.onclick=()=>flagging?flag(i):open(i);
+      b.oncontextmenu=e=>{e.preventDefault();flag(i);};
+      let press;b.ontouchstart=()=>{press=setTimeout(()=>{press=null;flag(i);},450);};b.ontouchend=e=>{if(press){clearTimeout(press);}else e.preventDefault();};
+      return b;
+    }));
+  }
+  level.onchange=reset;signal.addEventListener('abort',()=>clearInterval(timer));reset();
+};
+
+// ---------- Goop Word: guess the five-letter word in six tries ----------
+const WORDS=('apple brave chair dance eagle flame grape house input jelly knife lemon mango night ocean piano queen river stone tiger uncle voice water youth zebra '
+ +'about above actor adult after again agree alarm album alert alive allow alone along angel anger angle angry apart arena argue arise array aside asset audio avoid award aware '
+ +'badge baker basic beach begin being below bench birth black blade blame blank blast blind block blood board boost bound brain brand bread break brick brief bring broad brown '
+ +'brush build bunch buyer cabin cable candy carry catch cause chain chalk charm chart chase cheap check chess chest chief child chill claim class clean clear climb clock close '
+ +'cloud coach coast color couch could count court cover crack craft crane crash cream crisp cross crowd crown curve cycle daily dairy delay depth dirty doubt dozen draft drain '
+ +'drama dream dress drink drive early earth eight elbow empty enjoy enter entry equal error event every exact exist extra faith false fancy feast fence field fifth fight final '
+ +'first flash fleet float floor flour fluid focus force forge frame fresh front frost fruit funny ghost giant given glass globe glove grace grade grain grand grant grass great '
+ +'green greet group guard guess guest guide habit happy heart heavy hobby honey horse hotel human humor ideal image index inner issue joint judge juice laser later laugh layer '
+ +'learn least leave level light limit local logic loose lucky lunch magic major maker march match maybe medal metal might minor model money month moral motor mount mouse mouth '
+ +'movie music nerve never noise north novel nurse offer often olive order other outer owner paint panel paper party pasta patch peace pearl phone photo piece pilot pitch pixel '
+ +'pizza place plain plane plant plate point power press price pride prime print prize proof proud prove pulse punch pupil quick quiet quite quote radio raise range rapid ratio '
+ +'reach ready realm relax reply rider ridge right rival roast robot rocky round route royal rural salad sauce scale scene scope score scout seven shade shake shape share shark '
+ +'sharp sheep sheet shelf shell shift shine shirt shock shoot short shout sight skill skirt sleep slice slide slope small smart smile smoke snack snake solid solve sound south '
+ +'space spare speak speed spend spice spike spoon sport squad stack staff stage stair stamp stand start state steam steel stick still storm story stove strip study style sugar '
+ +'sunny super sweet swift sword table taste teach thick thing think third three throw thumb tight title toast today token total touch tower track trade trail train treat trend '
+ +'trial trick truck truly trust truth twist under unity until upper upset urban usual valid value video visit vital vivid watch wheel where while white whole witch woman world '
+ +'worry worth would write wrong yield young').split(' ');
+window.goopPrograms['game-word']=function(root,signal){
+  const box=el('div',null,'gg');const info=el('p');const gridBox=el('div',null,'wordGrid');const keys=el('div',null,'keys');
+  const mode=el('select');[['daily','Word of the day'],['free','Endless']].forEach(([v,l])=>mode.add(new Option(l,v)));
+  const row=el('div',null,'row');row.append(mode,button('New word',()=>{mode.value='free';reset();}));
+  box.append(el('h2','Goop Word'),info,row,gridBox,keys,el('small','Guess the 5-letter word. Green = right spot, gold = in the word but elsewhere, grey = not in the word.'));root.append(box);
+  let answer,guesses,current,over;const letterState={};
+  const dayIndex=()=>{const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000);};
+  function reset(){
+    answer=mode.value==='daily'?WORDS[(dayIndex()*7919)%WORDS.length]:WORDS[Math.random()*WORDS.length|0];
+    guesses=[];current='';over=false;for(const k in letterState)delete letterState[k];
+    if(mode.value==='daily'){try{const s=JSON.parse(localStorage.getItem('goop-word-day')||'null');if(s&&s.day===dayIndex()){guesses=s.guesses;over=s.over;}}catch{}}
+    for(const g of guesses)mark(g);draw();info.textContent=over?(guesses.at(-1)===answer?'You already solved today’s word! Try Endless.':'Today’s word was '+answer.toUpperCase()+'. Try Endless.'):'Streak: '+streak();
+  }
+  const streak=()=>Number(localStorage.getItem('goop-word-streak')||0);
+  function score(g){const out=Array(5).fill('miss'),left=answer.split('');g.split('').forEach((c,i)=>{if(c===answer[i]){out[i]='hit';left[i]=null;}});g.split('').forEach((c,i)=>{if(out[i]!=='hit'){const j=left.indexOf(c);if(j>=0){out[i]='near';left[j]=null;}}});return out;}
+  function mark(g){score(g).forEach((s,i)=>{const c=g[i],rank={miss:0,near:1,hit:2};if(!letterState[c]||rank[s]>rank[letterState[c]])letterState[c]=s;});}
+  function draw(){
+    const rows=[];for(let r=0;r<6;r++){const g=guesses[r]||(r===guesses.length?current:'');const sc=guesses[r]?score(guesses[r]):[];for(let i=0;i<5;i++)rows.push(el('div',g[i]||'',sc[i]||''));}
+    gridBox.replaceChildren(...rows);
+    keys.replaceChildren(...['qwertyuiop','asdfghjkl','+zxcvbnm-'].map(line=>{const d=el('div');for(const k of line){const label=k==='+'?'Enter':k==='-'?'⌫':k.toUpperCase();const b=button(label,()=>press(k==='+'?'Enter':k==='-'?'Backspace':k));if(letterState[k])b.className=letterState[k];d.append(b);}return d;}));
+  }
+  function press(k){
+    if(over)return;
+    if(k==='Enter'){
+      if(current.length<5){info.textContent='Not enough letters';return;}
+      if(!/^[a-z]{5}$/.test(current))return;
+      guesses.push(current);mark(current);const won=current===answer;current='';
+      if(won||guesses.length===6){over=true;
+        const s=won?streak()+1:0;try{localStorage.setItem('goop-word-streak',String(s))}catch{}
+        info.textContent=won?['Genius!','Brilliant!','Great!','Nice!','Good!','Phew!'][guesses.length-1]+' Streak: '+s:'The word was '+answer.toUpperCase()+'. Streak reset.';
+        if(won)window.goopScore?.('word',s);
+      }else info.textContent=(6-guesses.length)+' tries left';
+      if(mode.value==='daily'){try{localStorage.setItem('goop-word-day',JSON.stringify({day:dayIndex(),guesses,over}))}catch{}}
+    }else if(k==='Backspace')current=current.slice(0,-1);
+    else if(/^[a-z]$/.test(k)&&current.length<5)current+=k;
+    draw();
+  }
+  document.addEventListener('keydown',e=>{if(!keyOk(root,e)||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key==='Enter'||e.key==='Backspace'?e.key:e.key.toLowerCase();if(k==='Enter'||k==='Backspace'||/^[a-z]$/.test(k)){e.preventDefault();press(k);}},{signal});
+  mode.onchange=reset;reset();
+};
+
+// ---------- Sudoku ----------
+window.goopPrograms['game-sudoku']=function(root,signal){
+  const box=el('div',null,'gg');const info=el('p');const board=el('div',null,'sudoku');const pad=el('div',null,'row');
+  const level=el('select');[['easy','Easy'],['medium','Medium'],['hard','Hard']].forEach(([v,l])=>level.add(new Option(l,v)));
+  const row=el('div',null,'row');row.append(level,button('New puzzle',()=>reset()),button('Check',()=>check()));
+  box.append(el('h2','Sudoku'),info,row,board,pad,el('small','Fill every row, column and 3×3 box with 1–9. Click a square, then type a number or use the buttons.'));root.append(box);
+  let puzzle,solution,grid,sel=-1,timer,seconds,done;
+  const peers=i=>{const r=i/9|0,c=i%9,br=r-r%3,bc=c-c%3,out=new Set();for(let k=0;k<9;k++){out.add(r*9+k);out.add(k*9+c);out.add((br+(k/3|0))*9+bc+k%3);}out.delete(i);return out;};
+  const PEERS=Array.from({length:81},(_,i)=>[...peers(i)]);
+  const okAt=(g,i,v)=>PEERS[i].every(j=>g[j]!==v);
+  function fill(g){const i=g.indexOf(0);if(i<0)return true;for(const v of [1,2,3,4,5,6,7,8,9].sort(()=>Math.random()-.5)){if(okAt(g,i,v)){g[i]=v;if(fill(g))return true;g[i]=0;}}return false;}
+  function count(g,limit=2){const i=g.indexOf(0);if(i<0)return 1;let n=0;for(let v=1;v<=9&&n<limit;v++)if(okAt(g,i,v)){g[i]=v;n+=count(g,limit-n);g[i]=0;}return n;}
+  function reset(){
+    clearInterval(timer);seconds=0;done=false;sel=-1;
+    solution=Array(81).fill(0);fill(solution);
+    puzzle=solution.slice();const target={easy:40,medium:32,hard:27}[level.value];
+    for(const i of [...Array(81).keys()].sort(()=>Math.random()-.5)){if(puzzle.filter(Boolean).length<=target)break;const keep=puzzle[i];puzzle[i]=0;if(count(puzzle.slice())!==1)puzzle[i]=keep;}
+    grid=puzzle.slice();timer=setInterval(()=>{if(!done&&!root.hidden){seconds++;status();}},1000);draw();status();
+  }
+  function status(t){info.textContent=t||(level.options[level.selectedIndex].text+' · '+fmt(seconds));}
+  function draw(){
+    board.replaceChildren(...grid.map((v,i)=>{
+      const b=el('button',v||'');b.type='button';const r=i/9|0;
+      b.className=(puzzle[i]?'given':'user')+(i===sel?' sel':'')+(sel>=0&&v&&grid[sel]===v&&i!==sel?' same':'')+(v&&!puzzle[i]&&!okAt(grid,i,v)?' bad':'')+((r===2||r===5)?' rowEnd':'');
+      b.onclick=()=>{sel=i;draw();};return b;
+    }));
+    pad.replaceChildren(...[1,2,3,4,5,6,7,8,9].map(n=>button(String(n),()=>put(n))),button('Erase',()=>put(0)));
+  }
+  function put(n){if(sel<0||puzzle[sel]||done)return;grid[sel]=n;draw();if(!grid.includes(0)&&grid.every((v,i)=>v===solution[i])){done=true;clearInterval(timer);status('🎉 Solved in '+fmt(seconds)+'!');window.goopScore?.('sudoku-'+level.value,seconds,true);}}
+  function check(){const wrong=grid.filter((v,i)=>v&&v!==solution[i]).length;status(wrong?wrong+' square'+(wrong>1?'s are':' is')+' wrong.':'Everything so far is right.');}
+  document.addEventListener('keydown',e=>{if(!keyOk(root,e)||sel<0)return;
+    if(/^[1-9]$/.test(e.key)){e.preventDefault();put(Number(e.key));}else if(e.key==='Backspace'||e.key==='Delete'||e.key==='0'){e.preventDefault();put(0);}
+    else{const mv={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];if(mv){e.preventDefault();sel=Math.min(80,Math.max(0,sel+mv));draw();}}},{signal});
+  level.onchange=reset;signal.addEventListener('abort',()=>clearInterval(timer));reset();
+};
+})();
 
 (() => {
   'use strict';
@@ -13393,7 +13630,7 @@ root.querySelector('[data-game-reset]').onclick=reset;
         }
         window.goopPrograms[app](root, controller.signal);
         if (app.startsWith('game-')) {
-          const game = {source:'offline', name:{'game-2048':'2048','game-snake':'Snake','game-tic-tac-toe':'Tic Tac Toe'}[app]};
+          const game = {source:'offline', name:(window.goopBuiltinGames||{})[app]||{'game-2048':'2048','game-snake':'Snake','game-tic-tac-toe':'Tic Tac Toe'}[app]};
           homeRoute.remember(game);
           homeRoute.gameTools(root,game);
         }
