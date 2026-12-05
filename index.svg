@@ -11276,7 +11276,7 @@ for(const k of fields)$(k).addEventListener('change',updateSettings);
 $('exportSettings').onclick=()=>{let blob=new Blob([JSON.stringify({settings,bookmarks},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='goop-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('clearData').onclick=()=>{if(!confirm('Reset all Goop settings and bookmarks?'))return;settings={...defaults};bookmarks=[];gameCache={};save();syncSettings();renderBookmarks();toast('Goop data reset')};
 
-const standaloneGames=[{"name": "2048"}, {"name": "Snake"}, {"name": "Tic Tac Toe"}, {"name": "Goop Flap"}, {"name": "Minesweeper"}, {"name": "Goop Word"}, {"name": "Sudoku"}];
+const standaloneGames=[{"name": "2048"}, {"name": "Snake"}, {"name": "Tic Tac Toe"}, {"name": "Goop Flap"}, {"name": "Minesweeper"}, {"name": "Goop Word"}, {"name": "Sudoku"}, {"name": "Play a friend"}];
 sources.offline={label:'Built-in games',owner:'',file:''};
 const originalShowGames=showGames;
 showGames=async function(q=''){
@@ -11291,7 +11291,7 @@ showGames=async function(q=''){
  if(!n.childElementCount)notice('No matching built-in games.');
 };
 
-const builtin={'2048':'game-2048',Snake:'game-snake','Tic Tac Toe':'game-tic-tac-toe','Goop Flap':'game-flap',Minesweeper:'game-mines','Goop Word':'game-word',Sudoku:'game-sudoku'};
+const builtin={'2048':'game-2048',Snake:'game-snake','Tic Tac Toe':'game-tic-tac-toe','Goop Flap':'game-flap',Minesweeper:'game-mines','Goop Word':'game-word',Sudoku:'game-sudoku','Play a friend':'game-duel'};
 const multiplayer=[{name:'skribbl.io',url:'https://skribbl.io/'},{name:'Gartic Phone',url:'https://garticphone.com/'}];
 sources.multiplayer={label:'Multiplayer'};
 const idOf=g=>JSON.stringify([g.source,g.name]);
@@ -12078,6 +12078,41 @@ async function drawCommunity(){
   }
 }
 setTimeout(()=>void drawCommunity(),1500);
+
+// ================= Daily challenge: one built-in game goal a day, the same for everyone =================
+const CHALLENGES=[
+  {board:'flap',target:10,text:'Score 10 in Goop Flap',game:'Goop Flap'},
+  {board:'flap',target:20,text:'Score 20 in Goop Flap',game:'Goop Flap'},
+  {board:'2048',target:2000,text:'Reach 2,000 points in 2048',game:'2048'},
+  {board:'snake',target:15,text:'Eat 15 apples in Snake',game:'Snake'},
+  {board:'word',target:1,text:'Win a round of Goop Word',game:'Goop Word'},
+  {board:'mines-easy',target:180,lower:true,text:'Clear easy Minesweeper in under 3 minutes',game:'Minesweeper'},
+  {board:'sudoku-easy',target:900,lower:true,text:'Solve an easy Sudoku in under 15 minutes',game:'Sudoku'},
+];
+const dayKey=()=>new Date().toISOString().slice(0,10);
+function todaysChallenge(){let h=0;for(const c of dayKey())h=(h*33+c.charCodeAt(0))>>>0;return CHALLENGES[h%CHALLENGES.length];}
+function challengeState(){return readJSON('goop-challenge',{});}
+function drawChallenge(){
+  const c=todaysChallenge(),s=challengeState(),done=s.done===dayKey();
+  const sec=homeSection('dailyChallenge','Daily challenge','homeTools');
+  sec.querySelector('.shelf').replaceChildren(chip((done?'✅ ':'🎯 ')+c.text,done?'Done! Streak: '+(s.streak||1)+' day'+((s.streak||1)>1?'s':''):'Tap to play'+(s.streak?' · streak '+s.streak:''),()=>openGame({source:'offline',name:c.game})));
+  sec.hidden=false;
+}
+{
+  const original=window.goopScore;
+  window.goopScore=(board,score,lower=false)=>{
+    original?.(board,score,lower);
+    const c=todaysChallenge(),s=challengeState();
+    if(board!==c.board||s.done===dayKey())return;
+    if(c.lower?score>0&&score<=c.target:score>=c.target){
+      const yesterday=new Date(Date.now()-86400000).toISOString().slice(0,10);
+      s.streak=s.done===yesterday?(s.streak||0)+1:1;s.done=dayKey();writeJSON('goop-challenge',s);
+      toast('🎯 Daily challenge complete! Streak: '+s.streak);bumpStat('challenges');drawChallenge();
+    }
+  };
+  ACHIEVEMENTS.push(['challenger','Challenger','Finish 5 daily challenges',x=>(x.challenges||0)>=5]);
+}
+drawChallenge();
 buildExtrasSettings();applyLook();drawTools();drawSavedTabs();
 setTimeout(()=>{void drawGameOfDay();void drawTopRated();},0);
 setTimeout(()=>showTour(),1200);
@@ -14073,6 +14108,69 @@ window.goopPrograms['game-sudoku']=function(root,signal){
     if(/^[1-9]$/.test(e.key)){e.preventDefault();put(Number(e.key));}else if(e.key==='Backspace'||e.key==='Delete'||e.key==='0'){e.preventDefault();put(0);}
     else{const mv={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];if(mv){e.preventDefault();sel=Math.min(80,Math.max(0,sel+mv));draw();}}},{signal});
   level.onchange=reset;signal.addEventListener('abort',()=>clearInterval(timer));reset();
+};
+})();
+
+/* ===== Play a friend: online Tic-Tac-Toe and Connect 4 ===== */
+(function(){
+window.goopBuiltinGames=Object.assign(window.goopBuiltinGames||{},{'game-duel':'Play a friend'});
+const base=(document.querySelector('style[data-screen="game-2048"]')||{}).textContent||'';
+if(!document.querySelector('template[data-screen="game-duel"]')){const t=document.createElement('template');t.dataset.screen='game-duel';document.body.append(t);}
+const css=document.createElement('style');css.dataset.screen='game-duel';css.media='not all';
+css.textContent=base+'.duel{display:grid;justify-items:center;gap:10px}.duel .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}'
+ +'.dboard{display:grid;gap:6px;user-select:none}.dboard button{width:84px;height:84px;font-size:44px;font-weight:800;padding:0;border-radius:10px}'
+ +'.dboard.c4{gap:4px;background:#1d3d8f;padding:8px;border-radius:12px}.dboard.c4 button{width:46px;height:46px;border-radius:50%;background:#0b1630;border:0}'
+ +'.dboard.c4 .p0{background:#f2c14e}.dboard.c4 .p1{background:#e5484d}.dboard .win{outline:3px solid #86efac;outline-offset:-3px}.dboard.ttt .p0{color:#86efac}.dboard.ttt .p1{color:#f2a3c4}'
+ +'.dcode{font-size:2rem;letter-spacing:.2em;font-weight:800}@media (max-width:420px){.dboard.c4 button{width:38px;height:38px}.dboard button{width:72px;height:72px}}';
+document.head.append(css);
+window.goopPrograms['game-duel']=function(root,signal){
+  const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e;};
+  const button=(l,f)=>{const b=el('button',l);b.type='button';b.onclick=f;return b;};
+  const api=String(window.GOOP_BACKEND_URL||'').replace(/\/$/,'')+'/api/duel';
+  const box=el('div',null,'duel');root.append(box);
+  let me=null,state=null,timer=0;
+  const myName=()=>{try{return localStorage.getItem('goop-party-name')||'Player'}catch{return 'Player'}};
+  async function call(path,data){
+    const r=await fetch(api+path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});
+    const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'HTTP '+r.status);return d;
+  }
+  function lobby(msg=''){
+    clearInterval(timer);me=null;state=null;
+    const name=el('input');name.value=myName();name.maxLength=20;name.placeholder='Your name';
+    const save=()=>{try{localStorage.setItem('goop-party-name',name.value.trim()||'Player')}catch{}};
+    const code=el('input');code.placeholder='Friend’s code';code.maxLength=6;code.style.textTransform='uppercase';code.style.width='9em';
+    const info=el('p',msg);
+    const create=game=>async()=>{save();try{const d=await call('',{game,name:name.value.trim()});me={id:d.id,key:d.key,seat:0};state=d;play();}catch(e){info.textContent=e.message;}};
+    const join=async()=>{save();const id=code.value.trim().toUpperCase();if(!/^[A-F0-9]{6}$/.test(id)){info.textContent='Codes are 6 letters and numbers, like 3FA9C2.';return;}
+      try{const d=await call('/'+id+'/join',{name:name.value.trim()});me={id,key:d.key,seat:1};state=d;play();}catch(e){info.textContent=e.message;}};
+    const nameRow=el('div',null,'row');nameRow.append(el('span','Your name'),name);
+    const newRow=el('div',null,'row');newRow.append(button('New Tic-Tac-Toe',create('ttt')),button('New Connect 4',create('c4')));
+    const joinRow=el('div',null,'row');joinRow.append(code,button('Join',join));
+    box.replaceChildren(el('h2','Play a friend'),el('p','Start a game and send your friend the code, or join theirs.'),nameRow,newRow,joinRow,info);
+    const hash=location.hash.match(/^#duel\/([A-F0-9]{6})$/i);if(hash){code.value=hash[1].toUpperCase();}
+  }
+  function play(){
+    clearInterval(timer);draw();
+    timer=setInterval(async()=>{if(root.hidden||!me)return;try{const d=await call('/'+me.id);if(d.seq!==state.seq){state=d;draw();}}catch(e){clearInterval(timer);lobby(e.message);}},1000);
+  }
+  function draw(){
+    const s=state,ttt=s.game==='ttt',w=ttt?3:7;
+    const names=s.players.map((n,i)=>n||(i===1?'waiting…':'?'));
+    const status=s.players[1]===null?'Waiting for your friend to join…':s.winner===-1?'Draw!':s.winner!==null?(s.winner===me.seat?'You win! 🎉':names[s.winner]+' wins'):(s.turn===me.seat?'Your turn':names[s.turn]+'’s turn');
+    const head=el('p',(ttt?'❌ ':'🟡 ')+names[0]+'  '+s.score[0]+' – '+s.score[1]+'  '+names[1]+(ttt?' ⭕':' 🔴'));
+    const board=el('div',null,'dboard '+(ttt?'ttt':'c4'));board.style.gridTemplateColumns='repeat('+w+',auto)';
+    s.board.forEach((v,i)=>{const b=el('button',ttt&&v>=0?(v===0?'X':'O'):'');b.type='button';if(v>=0)b.classList.add('p'+v);if(s.line?.includes(i))b.classList.add('win');
+      b.onclick=async()=>{try{state=await call('/'+me.id+'/move',{key:me.key,move:ttt?i:i%w});draw();}catch(e){info.textContent=e.message;}};board.append(b);});
+    const info=el('p',status);
+    const code=el('div',null,'row');code.append(el('span','Code:'),el('span',me.id,'dcode'),button('Copy invite',async()=>{try{await navigator.clipboard.writeText('Play '+(ttt?'Tic-Tac-Toe':'Connect 4')+' with me on Goop: Games → Built-in games → Play a friend, code '+me.id);info.textContent='Invite copied.';}catch{info.textContent='Code: '+me.id;}}));
+    const actions=el('div',null,'row');
+    if(s.winner!==null)actions.append(button('Rematch',async()=>{try{state=await call('/'+me.id+'/rematch',{key:me.key});draw();}catch(e){info.textContent=e.message;}}));
+    actions.append(button('Leave',()=>lobby()));
+    box.replaceChildren(el('h2',ttt?'Tic-Tac-Toe':'Connect 4'),head,code,info,board,actions);
+    if(s.winner===me.seat&&s.players[1])window.goopScore?.('duel-wins',(Number(localStorage.getItem('goop-best:duel-wins')||0))+1);
+  }
+  signal.addEventListener('abort',()=>clearInterval(timer));
+  lobby();
 };
 })();
 
