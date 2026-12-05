@@ -10772,9 +10772,17 @@ async function goopPlayMovie(path){
    // Subtitles, when a source provides WebVTT files (the Movies service passes them as stream.captions).
    for(const old of video.querySelectorAll('track'))old.remove();
    for(const c of Array.isArray(stream.captions)?stream.captions.slice(0,12):[]){
-     const url=typeof c?.url==='string'?c.url:'';if(!/^https?:/i.test(url)||!(c.type==='vtt'||/\.vtt(\?|$)/i.test(url)))continue;
-     const track=document.createElement('track');track.kind='subtitles';track.label=String(c.language||c.lang||'Subtitles').slice(0,40);
-     track.srclang=String(c.language||'').slice(0,8);track.src=goopMovieAPI('/api/proxy?url='+encodeURIComponent(url));video.append(track);
+     const url=typeof c?.url==='string'?c.url:'';if(!/^https?:/i.test(url))continue;
+     const srt=c.type==='srt'||/\.srt(\?|$)/i.test(url);if(!srt&&!(c.type==='vtt'||/\.vtt(\?|$)/i.test(url)))continue;
+     const track=document.createElement('track');track.kind='subtitles';track.label=languageName(c.language||c.lang);
+     track.srclang=String(c.language||'').slice(0,8);const proxied=goopMovieAPI('/api/proxy?url='+encodeURIComponent(url));
+     if(srt){
+       // Browsers only read WebVTT, so turn an SRT file into one.
+       void fetch(proxied).then(r=>r.ok?r.text():'').then(text=>{if(!text)return track.remove();
+         const vtt='WEBVTT\n\n'+text.replace(/\r/g,'').replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g,'$1.$2');
+         track.src=URL.createObjectURL(new Blob([vtt],{type:'text/vtt'}));}).catch(()=>track.remove());
+     }else track.src=proxied;
+     video.append(track);
    }
    goopMovieMessage('Loading '+label+' ('+(index+1)+'/'+streams.length+')…');
    timer=setTimeout(()=>fail('no playback started within 18 seconds'),18000);
@@ -10829,15 +10837,29 @@ async function goopPlayMovie(path){
  if(resume)goopMovieMessage('Resuming from '+formatTime(resume)+'…');
  await trySource(0,false,resume);
 }
+function languageName(code){const c=String(code||'').slice(0,8);try{return (c&&new Intl.DisplayNames([navigator.language||'en'],{type:'language'}).of(c))||'Subtitles';}catch{return c||'Subtitles';}}
 const POSITIONS_KEY='goop-movie-positions';
 function savePosition(path,t,d){
   if(t>600)bumpStat('watched',path);
+  if(t>=d-90&&d>300)queueNextEpisode(path);
   try{
     const all=JSON.parse(localStorage.getItem(POSITIONS_KEY)||'{}');
     if(t>30&&t<d-90)all[path]={t:Math.floor(t),at:Date.now()};else delete all[path];
     const keys=Object.keys(all).sort((a,b)=>all[b].at-all[a].at).slice(0,60);
     localStorage.setItem(POSITIONS_KEY,JSON.stringify(Object.fromEntries(keys.map(k=>[k,all[k]]))));
   }catch{}
+}
+// After an episode, "Continue watching" offers the next one: the next episode, or the next season's first.
+let nextQueued='';
+function queueNextEpisode(path){
+  const m=path.match(/^\/api\/stream\/tv\/(\d+)\/([^/]+)\/([^/]+)$/);if(!m||nextQueued===path||!goopLastMovie||goopLastMovie.type!=='tv')return;
+  const [season,episode]=[...document.querySelectorAll('#goopMovieControls select')];if(!season||!episode)return;
+  const after=[...episode.options].slice(episode.selectedIndex+1).find(o=>!o.disabled);
+  let s=decodeURIComponent(m[2]),e;
+  if(after)e=after.value;else if(season.selectedIndex+1<season.options.length){s=season.options[season.selectedIndex+1].value;e='1';}else return;
+  nextQueued=path;
+  const next='/api/stream/tv/'+m[1]+'/'+encodeURIComponent(s)+'/'+encodeURIComponent(e);
+  try{pushProgress('movie',{key:'tv:'+goopLastMovie.id,id:goopLastMovie.id,type:'tv',title:goopLastMovie.title,path:next,label:'Up next: S'+s+' E'+e});}catch{}
 }
 function savedPosition(path){try{return JSON.parse(localStorage.getItem(POSITIONS_KEY)||'{}')[path]?.t||0}catch{return 0}}
 function formatTime(s){s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),sec=String(s%60).padStart(2,'0');return (h?h+':'+String(m).padStart(2,'0'):m)+':'+sec;}
@@ -11282,7 +11304,11 @@ if(id==='games'){gameSource='ugs';const sel=document.createElement('select');sel
 }
 const search=toolSearch('Search '+id+'…');let timer;search.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>mediaSearch(id,search.value),350)};let btn=document.createElement('button');btn.className='btn';btn.textContent='Open server';btn.onclick=()=>{const u=apiBase(id+'Base');if(u)window.open(u,'_blank','noopener,noreferrer');else toast('Configure this backend in Settings')};$('categoryTools').append(search,btn);
 if(id==='music'){const pl=document.createElement('button');pl.className='btn';pl.textContent='My playlists';pl.onclick=()=>openPlaylists();$('categoryTools').append(pl);}
-if(id==='movies'){const join=document.createElement('button');join.className='btn';join.textContent='Join watch party';join.onclick=()=>{
+if(id==='movies'){const browse=document.createElement('select');browse.className='field';browse.setAttribute('aria-label','Browse');
+  [['','Browse…'],['trending','🔥 Trending this week'],['movie:popular','Popular movies'],['tv:popular','Popular TV shows']].forEach(([v,l])=>browse.add(new Option(l,v)));
+  void movieGenres().then(g=>{for(const [type,list] of Object.entries(g)){const grp=document.createElement('optgroup');grp.label=type==='movie'?'Movie genres':'TV genres';for(const x of list)grp.append(new Option(x.name,type+':'+x.id));browse.append(grp);}}).catch(()=>{});
+  browse.onchange=()=>{if(browse.value)void browseMovies(browse.value);};$('categoryTools').append(browse);
+  const join=document.createElement('button');join.className='btn';join.textContent='Join watch party';join.onclick=()=>{
   const body=openDialog('Join a watch party'),input=document.createElement('input');input.placeholder='Party code';input.maxLength=8;input.setAttribute('aria-label','Party code');
   const go=document.createElement('button');go.type='button';go.className='btn';go.textContent='Join';
   go.onclick=()=>{const code=input.value.trim();if(!/^[A-Za-z0-9_-]{8}$/.test(code)){toast('Type the 8-character code from the invite.');return;}$('playerDialog').close();joinParty(code).catch(e=>toast('Could not join: '+e.message));};
@@ -11868,19 +11894,24 @@ function applyLook(){
   const preset={aurora:'radial-gradient(ellipse at 20% 0%,#1d6b52 0%,transparent 55%),radial-gradient(ellipse at 90% 10%,#3b2a7a 0%,transparent 50%),#07100c',
     sunset:'linear-gradient(160deg,#3a1240 0%,#7a2b2b 45%,#0d0a14 100%)',ocean:'linear-gradient(180deg,#05283a 0%,#04121c 100%)',space:'radial-gradient(circle at 70% 20%,#26305e 0%,#090b17 60%)'}[extras.bg];
   document.body.style.background=bg?'linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.65)),url("'+bg.replace(/["\\\\]/g,'')+'") center/cover fixed':preset||'';
-  const snowOn=extras.snow===null?new Date().getMonth()===11:extras.snow;
-  snowfall(snowOn&&!matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const h=holiday();
+  const effectsOn=extras.snow===null?!!h:extras.snow;
+  snowfall(false);snowfall(effectsOn&&!matchMedia('(prefers-reduced-motion: reduce)').matches,h?.glyphs||null);
+  // A holiday colour, unless you picked your own accent colour.
+  let ownAccent='';try{ownAccent=localStorage.getItem('goop-accent')||'';}catch{}
+  if(h?.hue!=null&&!ownAccent&&effectsOn){root.style.setProperty('--ah',String(h.hue));root.style.setProperty('--asat','0.9');}
 }
 let snowCanvas=null,snowFrame=0;
-function snowfall(on){
+function snowfall(on,glyphs=null){
   if(!on){cancelAnimationFrame(snowFrame);snowCanvas?.remove();snowCanvas=null;return;}
   if(snowCanvas)return;
   snowCanvas=document.createElement('canvas');snowCanvas.className='goopSnow';snowCanvas.setAttribute('aria-hidden','true');document.body.append(snowCanvas);
   const c=snowCanvas.getContext('2d');let flakes=[];
-  const size=()=>{snowCanvas.width=innerWidth;snowCanvas.height=innerHeight;flakes=Array.from({length:Math.min(140,innerWidth/10|0)},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*2.2+.6,s:Math.random()*.6+.3,d:Math.random()*Math.PI*2}));};
+  const size=()=>{snowCanvas.width=innerWidth;snowCanvas.height=innerHeight;flakes=Array.from({length:glyphs?Math.min(24,innerWidth/60|0):Math.min(140,innerWidth/10|0)},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*2.2+.6,s:Math.random()*.6+.3,d:Math.random()*Math.PI*2,g:glyphs?glyphs[Math.random()*glyphs.length|0]:null}));};
   size();addEventListener('resize',size);
   const step=()=>{if(!snowCanvas)return;c.clearRect(0,0,snowCanvas.width,snowCanvas.height);c.fillStyle='rgba(255,255,255,.8)';
-    for(const f of flakes){f.y+=f.s;f.d+=.01;f.x+=Math.sin(f.d)*.4;if(f.y>snowCanvas.height+4){f.y=-4;f.x=Math.random()*snowCanvas.width;}c.beginPath();c.arc(f.x,f.y,f.r,0,7);c.fill();}
+    c.font='20px serif';c.globalAlpha=glyphs?.55:1;
+    for(const f of flakes){f.y+=f.s;f.d+=.01;f.x+=Math.sin(f.d)*.4;if(f.y>snowCanvas.height+24){f.y=-24;f.x=Math.random()*snowCanvas.width;}if(f.g)c.fillText(f.g,f.x,f.y);else{c.beginPath();c.arc(f.x,f.y,f.r,0,7);c.fill();}}
     snowFrame=requestAnimationFrame(step);};
   step();
 }
@@ -11899,8 +11930,11 @@ function buildExtrasSettings(){
   bg.value=['','aurora','sunset','ocean','space'].includes(extras.bg)?extras.bg:'custom';
   bg.onchange=()=>{if(bg.value==='custom'){const u=prompt('Paste the address of a picture (https://…)',safeUrl(extras.bg)||'');const ok=u&&safeUrl(u);if(!ok){bg.value='';extras.bg='';}else extras.bg=ok;}else extras.bg=bg.value;saveExtras();applyLook();};
   row('Background',bg);
-  const snow=document.createElement('input');snow.type='checkbox';snow.checked=extras.snow===null?new Date().getMonth()===11:extras.snow;
-  snow.onchange=()=>{extras.snow=snow.checked;saveExtras();applyLook();};row('Snowfall',snow);
+  const snow=document.createElement('input');snow.type='checkbox';snow.checked=extras.snow===null?!!holiday():extras.snow;
+  snow.onchange=()=>{extras.snow=snow.checked;saveExtras();applyLook();};row('Seasonal effects (snow in December, pumpkins at Halloween, hearts on Valentine’s…)',snow);
+  const sounds=document.createElement('select');sounds.className='field';[['mentions','When someone mentions me'],['all','Every new message'],['off','Off']].forEach(([v,l])=>sounds.add(new Option(l,v)));
+  try{sounds.value=localStorage.getItem('goop-chat-sounds')||'mentions'}catch{}
+  sounds.onchange=()=>{try{localStorage.setItem('goop-chat-sounds',sounds.value)}catch{}};row('Chat sounds',sounds);
   const compact=document.createElement('input');compact.type='checkbox';compact.checked=!!extras.compact;
   compact.onchange=()=>{extras.compact=compact.checked;saveExtras();applyLook();};row('Compact mode (smaller spacing for small screens)',compact);
   const listP=document.createElement('input');listP.type='checkbox';listP.checked=extras.listParties!==false;
@@ -12133,6 +12167,35 @@ function drawChallenge(){
   ACHIEVEMENTS.push(['challenger','Challenger','Finish 5 daily challenges',x=>(x.challenges||0)>=5]);
 }
 drawChallenge();
+
+// ================= Movies: trending and genres =================
+let genreJob=null;
+function movieGenres(){
+  return genreJob||=Promise.all(['movie','tv'].map(t=>fetchJson(new URL('api/genres/'+t,apiBase('moviesBase').replace(/\/?$/,'/')).href).then(d=>[t,d.genres||[]]).catch(()=>[t,[]])))
+    .then(pairs=>Object.fromEntries(pairs.filter(([,l])=>l.length)));
+}
+async function browseMovies(choice){
+  const b=apiBase('moviesBase');if(!b)return;const at=p=>new URL(p,b.replace(/\/?$/,'/')).href;
+  const n=$('categoryResults');n.replaceChildren();notice('Loading…');
+  try{
+    await goopReady('movies',msg=>notice(msg));
+    let data,type=null;
+    if(choice==='trending')data=await fetchJson(at('api/trending/all/week'));
+    else{const [t,g]=choice.split(':');type=t;data=await fetchJson(at(g==='popular'?'api/discover/'+t:'api/discover/'+t+'?genre='+encodeURIComponent(g)));}
+    const results=(data.results||[]).filter(r=>r.media_type!=='person').map(r=>type?{...r,media_type:type}:r);
+    clearNotice();displayMedia({results},'movies');
+  }catch(e){notice('Could not load that list ('+e.message+'). The Movies server may need the latest update.');}
+}
+// ================= Holidays: seasonal colours and effects =================
+function holiday(){
+  const d=new Date(),m=d.getMonth()+1,day=d.getDate();
+  if(m===10&&day>=15)return {name:'Halloween',hue:28,glyphs:['🎃','🦇','🍂']};
+  if((m===12&&day===31)||(m===1&&day===1))return {name:'New Year',hue:45,glyphs:['🎉','✨','🎆']};
+  if(m===12)return {name:'Winter',hue:null,glyphs:null};
+  if(m===2&&day>=10&&day<=14)return {name:'Valentine’s',hue:340,glyphs:['💗','💕']};
+  if(m===3&&day===17)return {name:'St Patrick’s',hue:130,glyphs:['🍀']};
+  return null;
+}
 buildExtrasSettings();applyLook();drawTools();drawSavedTabs();
 setTimeout(()=>{void drawGameOfDay();void drawTopRated();},0);
 setTimeout(()=>showTour(),1200);
@@ -12985,6 +13048,7 @@ async function refreshMessages(){
       if(mentionsMe(m)){row.classList.add('mentioned');if(m.uid!==user.id)noticeMention(room,m);}
       return row;
     });
+    if(chatSounds()==='all'){const s=seen.get(room);if(s&&messages.some(x=>!s.has(x.id)&&x.uid!==user.id&&!mentionsMe(x)))softBeep();}
     seenRoom(room,messages);
     log.replaceChildren(...(nodes.length?nodes:[node('p','No messages yet.','empty')]));if(follow)log.scrollTop=log.scrollHeight;
   }catch(e){if(v===version){if(e.status===404)nextHome=0;$('connection').textContent=e.message;}}
@@ -13788,8 +13852,12 @@ function mentionsMe(m){
 // A short two-note chime when someone new mentions you. Browsers may block sound until you have clicked the page.
 const seen=new Map();let audio;
 function seenRoom(room,messages){if(!seen.has(room))seen.set(room,new Set());const s=seen.get(room);for(const m of messages)s.add(m.id);}
+const chatSounds=()=>{try{return localStorage.getItem('goop-chat-sounds')||'mentions'}catch{return 'mentions'}};
+function softBeep(){try{audio??=new (window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;
+  o.frequency.value=660;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.08,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.18);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+0.2);}catch{}}
 function noticeMention(room,m){
   const s=seen.get(room);if(!s||s.has(m.id))return;
+  if(chatSounds()==='off')return;
   try{
     audio??=new (window.AudioContext||window.webkitAudioContext)();
     for(const [i,freq] of [[0,880],[1,1320]]){
