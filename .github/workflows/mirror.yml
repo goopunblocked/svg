@@ -1,0 +1,48 @@
+name: Copy Goop to unicyclevryt-tech/svg
+
+# Every time main changes here, the Goop files are copied to unicyclevryt-tech/svg as a new commit
+# on top of that repository's own history (nothing else there is touched).
+#
+# Needs one repository secret here (Settings > Secrets and variables > Actions):
+#   MIRROR_TOKEN  a GitHub fine-grained token with "Contents: Read and write" on unicyclevryt-tech/svg only
+#                 (github.com > Settings > Developer settings > Fine-grained tokens > Generate new token)
+# Without it, this workflow does nothing.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the token is set
+        id: ready
+        env:
+          TOKEN: ${{ secrets.MIRROR_TOKEN }}
+        run: if [ -n "$TOKEN" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "MIRROR_TOKEN is not set, so nothing is copied."; fi
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.ok
+      - name: Copy the Goop files
+        if: steps.ready.outputs.ok
+        env:
+          TOKEN: ${{ secrets.MIRROR_TOKEN }}
+        run: |
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/unicyclevryt-tech/svg.git" "$RUNNER_TEMP/target"
+          cp index.svg Goop.svg index.html manifest.webmanifest icon.svg "$RUNNER_TEMP/target/"
+          cd "$RUNNER_TEMP/target"
+          git add index.svg Goop.svg index.html manifest.webmanifest icon.svg
+          if git diff --cached --quiet; then echo "Already up to date."; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Update to latest Goop (goopunblocked/svg@${GITHUB_SHA::7})"
+          git push -q origin HEAD:main
+          echo "Copied goopunblocked/svg@${GITHUB_SHA::7} to unicyclevryt-tech/svg."
