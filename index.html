@@ -10786,6 +10786,12 @@ async function goopPlayMovie(path){
        if(!window.Hls?.isSupported())throw Error('HLS playback unsupported in this browser');
        hls=new Hls({maxBufferLength:20});
        goopMovieHls=hls;
+       // Data saver: stay at 720p or lower unless "Best" is picked in Settings (each movie then uses about half the data).
+       hls.on(Hls.Events.MANIFEST_PARSED,(_e,d)=>{
+         if(movieQuality()==='best')return;
+         let cap=-1;(d?.levels||hls.levels||[]).forEach((l,i)=>{if((l.height||0)<=720)cap=i;});
+         hls.autoLevelCapping=cap>=0?cap:0;
+       });
        hls.on(Hls.Events.ERROR,(_event,data)=>{
          if(!data?.fatal)return;
          // After playback has started, a dropped connection or a bad segment is usually recoverable.
@@ -11820,15 +11826,34 @@ function openAchievements(){
   sum.textContent=Object.keys(got).length+' of '+ACHIEVEMENTS.length+' earned · '+(s.plays||0)+' games started · '+Object.keys(s.played||{}).length+' different games · '+(s.streak||1)+'-day streak';
   body.append(sum,list);
 }
+async function openOwnDomain(){
+  const body=openDialog('Use your own domain with Goop');
+  const p=t=>{const e=document.createElement('p');e.textContent=t;return e;};
+  body.append(p('Loading…'));
+  let info={};try{const r=await fetch(playsBase()+'/api/server-info',{signal:AbortSignal.timeout(15000)});info=await r.json();}catch{}
+  body.replaceChildren();
+  if(!info.ip){body.append(p('This Goop server has not shared its address yet. Ask the staff for the records.'));return;}
+  const record=(type,value,note)=>{
+    const box=document.createElement('div');box.className='ownRecord';
+    const h=document.createElement('strong');h.textContent=type;const code=document.createElement('code');code.textContent=value;
+    const copy=btn('Copy',async()=>{await navigator.clipboard.writeText(value);toast('Copied');});
+    const n=document.createElement('small');n.className='muted';n.textContent=note;box.append(h,code,copy,n);return box;
+  };
+  body.append(p('Add one of these records where you manage your domain (FreeDNS, Cloudflare, your registrar…). HTTPS is set up automatically the first time someone opens it.'),
+    record('A record',info.ip,'Works everywhere, including FreeDNS. Use this one if you are not sure.'),
+    record('CNAME',info.cname,'For DNS providers that allow CNAMEs (FreeDNS usually does not). Follows the server if its address changes.'),
+    p('Wait a few minutes, then open your domain. If you use Cloudflare, set the record to "DNS only" (grey cloud).'));
+}
 function drawTools(){
   const sec=homeSection('homeTools','Tools','favorites');
-  sec.querySelector('.shelf').replaceChildren(chip('Notes','Your scratch pad',openNotes),chip('Calculator','Quick maths',openCalculator),chip('Timer','Countdown or stopwatch',openTimer),chip('Achievements','See what you have earned',openAchievements),chip('Shortcuts','Keys for everything',shortcutHelp));
+  sec.querySelector('.shelf').replaceChildren(chip('Notes','Your scratch pad',openNotes),chip('Calculator','Quick maths',openCalculator),chip('Timer','Countdown or stopwatch',openTimer),chip('Achievements','See what you have earned',openAchievements),chip('Shortcuts','Keys for everything',shortcutHelp),chip('Your own link','Point your domain at Goop',openOwnDomain));
   sec.hidden=false;
 }
 // ----- Settings: panic key, look and feel, tour -----
 const EXTRAS_KEY='goop-extras';
 const extras=Object.assign({panicKey:'`',panicUrl:'https://classroom.google.com/',snow:null,bg:'',compact:false},readJSON(EXTRAS_KEY,{}));
 const saveExtras=()=>writeJSON(EXTRAS_KEY,extras);
+function movieQuality(){return extras.movieQuality==='best'?'best':'720';}
 function panicKeyLabel(){return extras.panicKey===' '?'Space':extras.panicKey||'(off)';}
 document.addEventListener('keydown',e=>{
   if(!extras.panicKey||e.key!==extras.panicKey||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -11878,6 +11903,9 @@ function buildExtrasSettings(){
   snow.onchange=()=>{extras.snow=snow.checked;saveExtras();applyLook();};row('Snowfall',snow);
   const compact=document.createElement('input');compact.type='checkbox';compact.checked=!!extras.compact;
   compact.onchange=()=>{extras.compact=compact.checked;saveExtras();applyLook();};row('Compact mode (smaller spacing for small screens)',compact);
+  const quality=document.createElement('select');quality.className='field';[['720','Data saver (up to 720p)'],['best','Best available']].forEach(([v,l])=>quality.add(new Option(l,v)));
+  quality.value=movieQuality();quality.onchange=()=>{extras.movieQuality=quality.value;saveExtras();};
+  row('Movie quality',quality,'Data saver uses about half the data, which keeps the server cheaper to run.');
   const tour=document.createElement('button');tour.type='button';tour.className='btn';tour.textContent='Show the welcome tour again';tour.onclick=()=>showTour(true);g.append(tour);
   anchor.before(g);
 }
@@ -11909,6 +11937,7 @@ function showTour(force=false){
     +'.calcGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.calcGrid .btn{padding:10px 0;font-size:1.05rem}.timerShow{font-size:3rem;font-variant-numeric:tabular-nums;margin:4px 0 10px}'
     +'.achList p{margin:6px 0}.achList .locked{opacity:.55}.extrasRow{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}.extrasRow .field{max-width:320px}'
     +'.goopSnow{position:fixed;inset:0;pointer-events:none;z-index:2}'
+    +'.ownRecord{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;border:1px solid var(--line,#2a3a30);border-radius:10px;padding:10px;margin:8px 0}.ownRecord code{font-size:1.05rem;word-break:break-all}.ownRecord small{grid-column:1/-1}'
     +'html.goopCompact .shell{font-size:.92rem}html.goopCompact .top{height:58px}html.goopCompact .tile{padding:12px}html.goopCompact .hero-title{font-size:1.8rem;margin:10px 0}html.goopCompact section h2{margin:12px 0 6px}';
   document.head.append(style);
 }
@@ -13134,6 +13163,30 @@ async function staffDashboard(){
     const s=node('div');s.append(node('strong',String(n)),node('small',l));stats.append(s);}
   wrap.append(stats);
   if(d.openReports&&can('reports'))wrap.append(button('Review reports',()=>$('review').click()));
+  const gb=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':Math.round(b/1e3)+' KB';
+  if(d.usage){
+    wrap.append(node('h4','Data sent to visitors'));
+    const t=node('div',undefined,'dashTable');
+    t.append(node('strong','Part of Goop'),node('strong','Today'),node('strong','This month'));
+    for(const k of d.usage.kinds)t.append(node('span',k.kind),node('span',gb(k.today)),node('span',gb(k.month)));
+    if(!d.usage.kinds.length)t.append(node('span','Nothing counted yet.'),node('span',''),node('span',''));
+    wrap.append(t,node('p','This month: '+gb(d.usage.monthBytes)+' · rough cost about $'+d.usage.estimate.toFixed(2)+' (Google charges roughly $0.12 per GB after the first 1 GB; check Billing for the real number).','hint'));
+  }
+  if(d.health){
+    const h=d.health,used=h.memory.total-h.memory.free,day=s=>s>=86400?Math.floor(s/86400)+'d '+Math.floor(s%86400/3600)+'h':Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m';
+    wrap.append(node('h4','Server health'));
+    wrap.append(node('p','Memory '+gb(used)+' of '+gb(h.memory.total)+' used'+(h.disk?' · Disk '+gb(h.disk.total-h.disk.free)+' of '+gb(h.disk.total)+' used':'')+' · Load '+h.load.toFixed(2)+' on '+h.cpus+' CPU'+(h.cpus>1?'s':'')+' · Server up '+day(h.serverUptime)+' · Gateway up '+day(h.gatewayUptime)));
+    if(d.canManage){const rs=button('Restart gateway',async()=>{if(rs.dataset.armed!=='1'){rs.dataset.armed='1';rs.textContent='Click again to restart (chat drops for a few seconds)';return;}await api('restart-gateway',{});feedback('Restarting… chat comes back in a few seconds.');$('tools').close();});wrap.append(rs);}
+  }
+  if(d.domains){
+    wrap.append(node('h4','Domains using this server (last 30 days)'));
+    for(const x of d.domains){
+      const row=node('div',undefined,'searchHit');row.append(node('strong',x.host+(x.blocked?' (blocked)':'')),node('small',gb(x.bytes)+' · '+x.requests+' requests · last used '+new Date(x.last).toLocaleDateString(),'hint'));
+      if(d.canManage)row.append(button(x.blocked?'Unblock':'Block',async()=>{await api('domain-block',{host:x.host,blocked:!x.blocked});await staffDashboard();}));
+      wrap.append(row);
+    }
+    if(!d.domains.length)wrap.append(node('p','No visits counted yet.','hint'));
+  }
   // Per-member slow mode
   wrap.append(node('h4','Slow mode for one member'));
   actionForm(wrap,'Apply',f=>{const who=field(f,'Username');who.required=true;const sec=field(f,'Seconds between messages (0 turns it off)');sec.type='number';sec.min='0';sec.max='3600';sec.value='30';
@@ -13175,6 +13228,7 @@ async function staffDashboard(){
     +'.profileCard.banner-ocean{background:linear-gradient(160deg,rgba(5,60,90,.6),rgba(4,18,28,.4))}.profileCard.banner-space{background:radial-gradient(circle at 70% 20%,rgba(38,48,94,.7),rgba(9,11,23,.4))}.profileCard.banner-forest{background:linear-gradient(160deg,rgba(20,83,45,.6),rgba(6,30,16,.4))}'
     +'.favGames{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.lookRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.emojiInput{width:4em;font-size:1.2rem;text-align:center}'
     +'.dashStats{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-bottom:10px}.dashStats div{border:1px solid var(--line,#2a3a30);border-radius:10px;padding:8px;display:grid}.dashStats strong{font-size:1.4rem}'
+    +'.dashTable{display:grid;grid-template-columns:1fr auto auto;gap:4px 16px;margin:4px 0}'
     +'.rulesText{white-space:pre-wrap;max-height:50vh;overflow:auto;margin-bottom:10px}.leaderList{padding-left:24px;line-height:1.8}.threadReplies{margin-left:16px;border-left:2px solid var(--line,#2a3a30);padding-left:8px}';
   document.head.append(style);
 }
