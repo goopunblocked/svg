@@ -11973,6 +11973,70 @@ async function openLeaderboard(name){
   pick.onchange=load;void load();
 }
 {const st=document.createElement('style');st.textContent='.leaderList{padding-left:24px;line-height:1.8;min-height:40px}';document.head.append(st);}
+
+// ================= Profiles: one Discord-style card, used in chat and for profile links =================
+const BANNERS={aurora:'linear-gradient(135deg,#1d6b52,#3b2a7a)',sunset:'linear-gradient(135deg,#7a2b2b,#3a1240)',ocean:'linear-gradient(135deg,#05628a,#04121c)',space:'radial-gradient(circle at 70% 30%,#26305e,#090b17)',forest:'linear-gradient(135deg,#14532d,#06301a)'};
+const PRESENCE_LABEL={online:'Online',idle:'Idle',dnd:'Do not disturb',offline:'Offline'};
+const pictureCache={};
+function publicPicture(kind,uid){
+  const base=String(window.GOOP_BACKEND_URL||'').replace(/\/$/,'');
+  return pictureCache[kind+uid]||=fetch(base+'/api/chat/public-image/'+kind+'/'+encodeURIComponent(uid)).then(r=>r.ok?r.json():{}).then(r=>r.src||'').catch(()=>'');
+}
+function profileLink(handle){return String(window.GOOP_BACKEND_URL||location.origin).replace(/\/$/,'')+'/u/'+encodeURIComponent(handle);}
+// p: a profile from the server. Pictures may be given as data URLs (for the editor's live preview).
+window.goopRenderProfile=function(p,{bannerSrc,avatarSrc}={}){
+  const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
+  const look=p.look||{},accent=look.color||'#2f6b45';
+  const card=el('div',null,'pcard');card.style.setProperty('--pc',accent);
+  const banner=el('div',null,'pbanner');
+  banner.style.background=p.bannerColor||BANNERS[look.banner]||accent;
+  if(bannerSrc)banner.style.backgroundImage='url("'+bannerSrc+'")';
+  else if(p.bannerPicture&&p.id)void publicPicture('banner',p.id).then(src=>{if(src)banner.style.backgroundImage='url("'+src+'")';});
+  const av=el('div',null,'pavatar');av.style.background=accent;
+  if(avatarSrc||look.picture){const img=el('img');img.alt='';av.append(img);if(avatarSrc)img.src=avatarSrc;else void publicPicture('avatar',p.id).then(src=>{if(src)img.src=src;else{img.remove();av.prepend(look.emoji||String(p.label||'?').charAt(0).toUpperCase());}});}
+  else av.textContent=look.emoji||String(p.label||'?').trim().charAt(0).toUpperCase();
+  const presence=p.presence||(p.online?'online':'offline');
+  const dot=el('span',null,'pdot '+presence);dot.title=PRESENCE_LABEL[presence]||presence;av.append(dot);
+  const body=el('div',null,'pbody');
+  body.append(el('h3',p.label||p.handle||'Someone'));
+  body.append(el('div',[p.handle?'@'+p.handle:'',p.pronouns].filter(Boolean).join(' · '),'psub'));
+  if(p.status&&(p.status.text||p.status.emoji))body.append(el('div',(p.status.emoji?p.status.emoji+' ':'')+(p.status.text||''),'pstatus'));
+  if(p.playing)body.append(el('div','🎮 Playing '+p.playing,'pplaying'));
+  const section=(title,content)=>{if(!content)return;const s=el('div',null,'psection');s.append(el('h4',title));if(typeof content==='string')s.append(el('p',content));else s.append(content);body.append(s);};
+  section('About me',p.bio||'');
+  section('Member since',p.joined?new Date(p.joined).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):'');
+  if(p.level){const lv=el('div');lv.append(el('span','Level '+p.level+' · '+p.xp+' XP'+(p.streak?' · '+p.streak+'-day streak 🔥':'')));
+    const bar=el('div',null,'pxp'),fill=el('span');const next=5*p.level**2,prev=5*(p.level-1)**2;fill.style.width=Math.min(100,Math.round(100*(p.xp-prev)/Math.max(1,next-prev)))+'%';bar.append(fill);lv.append(bar);section('Level',lv);}
+  if(p.roles?.length){const r=el('div',null,'pchips');for(const x of p.roles)r.append(el('span',x,'pchip'));section('Roles',r);}
+  if(p.badges?.length){const r=el('div',null,'pchips');for(const x of p.badges)r.append(el('span',x,'pchip'));section('Badges',r);}
+  if(p.favGames?.length){const r=el('div',null,'pchips');for(const g of p.favGames){const b=el('button',g.name,'pchip pgame');b.type='button';b.onclick=()=>window.goopOpenInvite?.(g);r.append(b);}section('Favorite games',r);}
+  card.append(banner,av,body);return card;
+};
+// Opening a profile link: /u/name on the Goop server, or #u/name anywhere else.
+async function openProfileLink(handle){
+  const body=openDialog('Profile');body.append(document.createTextNode('Loading…'));
+  try{
+    const r=await fetch(playsBase()+'/api/chat/public-profile/'+encodeURIComponent(handle),{signal:AbortSignal.timeout(20000)});
+    const p=await r.json();if(!r.ok)throw Error(p.error||'HTTP '+r.status);
+    body.replaceChildren(window.goopRenderProfile(p),btn('Copy profile link',async()=>{await navigator.clipboard.writeText(profileLink(p.handle));toast('Link copied');}),btn('Open Goop Chat',()=>{$('playerDialog').close();document.querySelector('[data-goop-section="chat"]')?.click();}));
+  }catch(e){body.replaceChildren(document.createTextNode('Could not load that profile: '+e.message));}
+}
+{
+  const m=location.pathname.match(/^\/u\/([\w-]{1,40})\/?$/)||location.hash.match(/^#u\/([\w-]{1,40})$/);
+  if(m)setTimeout(()=>void openProfileLink(decodeURIComponent(m[1])),800);
+  addEventListener('hashchange',()=>{const h=location.hash.match(/^#u\/([\w-]{1,40})$/);if(h)void openProfileLink(decodeURIComponent(h[1]));});
+  const st=document.createElement('style');
+  st.textContent='.pcard{width:min(380px,100%);border-radius:14px;overflow:hidden;background:var(--panel,#0f1a14);border:1px solid color-mix(in srgb,var(--pc) 45%,transparent);margin:0 auto 10px;box-shadow:0 8px 30px rgba(0,0,0,.35)}'
+   +'.pbanner{height:110px;background-size:cover!important;background-position:center!important}'
+   +'.pavatar{position:relative;width:86px;height:86px;border-radius:50%;border:6px solid var(--panel,#0f1a14);margin:-46px 0 0 14px;display:grid;place-items:center;font-size:40px;color:#fff;font-weight:700}.pavatar img{width:100%;height:100%;border-radius:50%;object-fit:cover}'
+   +'.pdot{position:absolute;right:0;bottom:2px;width:20px;height:20px;border-radius:50%;border:4px solid var(--panel,#0f1a14)}.pdot.online{background:#23a55a}.pdot.idle{background:#f0b232}.pdot.dnd{background:#f23f43}.pdot.offline{background:#80848e}'
+   +'.pbody{padding:6px 16px 16px}.pbody h3{margin:4px 0 0;font-size:1.35rem}.psub{color:var(--muted,#9bb0a0);font-size:.92rem}'
+   +'.pstatus,.pplaying{margin-top:8px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.06);font-size:.92rem}'
+   +'.psection{margin-top:12px;border-top:1px solid rgba(255,255,255,.08);padding-top:8px}.psection h4{margin:0 0 4px;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#9bb0a0)}.psection p{margin:0;white-space:pre-wrap}'
+   +'.pxp{height:6px;border-radius:3px;background:rgba(255,255,255,.1);margin-top:4px;overflow:hidden}.pxp span{display:block;height:100%;background:var(--pc)}'
+   +'.pchips{display:flex;flex-wrap:wrap;gap:6px}.pchip{padding:3px 9px;border-radius:10px;background:rgba(255,255,255,.07);font-size:.85rem;border:0;color:inherit}.pgame{cursor:pointer}.pgame:hover{background:color-mix(in srgb,var(--pc) 35%,transparent)}';
+  document.head.append(st);
+}
 buildExtrasSettings();applyLook();drawTools();drawSavedTabs();
 setTimeout(()=>{void drawGameOfDay();void drawTopRated();},0);
 setTimeout(()=>showTour(),1200);
@@ -12927,6 +12991,7 @@ function pollBox(room,m){
   return box;
 }
 async function profileCard(key){
+  if(window.goopRenderProfile)return newProfileCard(key);
   const wrap=dialog('Profile');const p=await api('profile/'+encodeURIComponent(key));
   if(!$('tools').open||$('toolTitle').textContent!=='Profile')return;
   const card=node('div',undefined,'profileCard');
@@ -13212,6 +13277,71 @@ async function staffDashboard(){
     +'.rulesText{white-space:pre-wrap;max-height:50vh;overflow:auto;margin-bottom:10px}.leaderList{padding-left:24px;line-height:1.8}.threadReplies{margin-left:16px;border-left:2px solid var(--line,#2a3a30);padding-left:8px}';
   document.head.append(style);
 }
+
+// ---------- Discord-style profile card and editor ----------
+async function newProfileCard(key){
+  const wrap=dialog('Profile');const p=await api('profile/'+encodeURIComponent(key));
+  if(!$('tools').open||$('toolTitle').textContent!=='Profile')return;
+  wrap.append(window.goopRenderProfile(p));
+  const row=node('div',undefined,'gameActions');
+  if(p.handle===user.handle)row.append(button('✏️ Edit profile',()=>editProfile().catch(e=>feedback(e.message))));
+  if(p.handle&&p.handle!==user.handle){
+    row.append(button('Message',async()=>{const dm=await api('dm',{handle:p.handle});await reloadHome();const item=home.dms.find(d=>d.id===dm.id);$('tools').close();if(item)select({...item,type:'dm'});}));
+    if(p.friend){const label={none:'Add friend',sent:'Request sent (cancel)',received:'Accept friend request',friends:'Remove friend'}[p.friend];
+      row.append(button(label,async()=>{await api('friend',{handle:p.handle,op:p.friend==='received'?'accept':p.friend==='none'?'add':'remove'});await newProfileCard(key);}));}
+  }
+  if(p.handle)row.append(button('Copy profile link',async()=>{const base=String(window.GOOP_BACKEND_URL||location.origin).replace(/\/$/,'');await navigator.clipboard.writeText(base+'/u/'+encodeURIComponent(p.handle));feedback('Profile link copied.');}));
+  wrap.append(row);
+}
+async function editProfile(){
+  const wrap=dialog('Edit profile');const [s,me]=await Promise.all([api('my-style'),api('profile/'+encodeURIComponent(user.handle))]);
+  if(!$('tools').open||$('toolTitle').textContent!=='Edit profile')return;
+  const v={label:me.label,bio:me.bio||'',pronouns:s.pronouns||'',statusText:s.statusText||'',statusEmoji:s.statusEmoji||'',presence:s.presence||'online',
+    emoji:s.emoji||'',color:s.color||'#2f6b45',banner:s.banner||'none',bannerColor:s.bannerColor||'',avatarData:null,bannerData:null,removeAvatar:false,removeBanner:false};
+  const preview=node('div',undefined,'profilePreview');
+  const draw=()=>{const p={...me,label:v.label,bio:v.bio,pronouns:v.pronouns,status:v.statusText||v.statusEmoji?{text:v.statusText,emoji:v.statusEmoji}:null,
+      presence:v.presence==='invisible'?'offline':v.presence,bannerColor:v.bannerColor||null,bannerPicture:!v.removeBanner&&s.bannerPicture,
+      look:{...(me.look||{}),emoji:v.emoji||null,color:v.color,banner:v.banner,picture:!v.removeAvatar&&s.picture}};
+    preview.replaceChildren(window.goopRenderProfile(p,{avatarSrc:v.avatarData||undefined,bannerSrc:v.bannerData||undefined}));};
+  wrap.append(preview);
+  const form=node('div',undefined,'profileForm');
+  const input=(label,key,attrs={})=>{const l=node('label',label);const i=node(attrs.tag||'input');Object.assign(i,attrs.props||{});i.value=v[key];i.oninput=()=>{v[key]=i.value;draw();};l.append(i);form.append(l);return i;};
+  input('Display name','label',{props:{maxLength:24}});
+  input('Pronouns','pronouns',{props:{maxLength:40,placeholder:'e.g. they/them'}});
+  const bio=input('About me','bio',{tag:'textarea',props:{maxLength:200,rows:3}});
+  const st=node('div',undefined,'lookRow');form.append(node('label','Custom status'),st);
+  const se=node('input');se.className='emojiInput';se.maxLength=8;se.placeholder='🙂';se.value=v.statusEmoji;se.oninput=()=>{v.statusEmoji=se.value.trim();draw();};
+  const stt=node('input');stt.maxLength=80;stt.placeholder='What are you up to?';stt.value=v.statusText;stt.oninput=()=>{v.statusText=stt.value;draw();};st.append(se,stt);
+  const pres=node('select');[['online','🟢 Online'],['idle','🌙 Idle'],['dnd','⛔ Do not disturb'],['invisible','⚪ Invisible (look offline)']].forEach(([a,b])=>pres.add(new Option(b,a)));pres.value=v.presence;pres.onchange=()=>{v.presence=pres.value;draw();};
+  const pl=node('label','Status');pl.append(pres);form.append(pl);
+  const av=node('div',undefined,'lookRow');form.append(node('label','Avatar'),av);
+  const ae=node('input');ae.className='emojiInput';ae.maxLength=8;ae.placeholder='🙂';ae.value=v.emoji;ae.oninput=()=>{v.emoji=ae.value.trim();draw();};
+  const ac=node('input');ac.type='color';ac.value=v.color;ac.title='Profile colour';ac.oninput=()=>{v.color=ac.value;draw();};av.append(ae,ac);
+  if(s.canPicture){const f=node('input');f.type='file';f.accept='image/png,image/jpeg,image/webp';f.onchange=async()=>{try{v.avatarData=await shrinkPicture(f.files[0],128);v.removeAvatar=false;draw();}catch(e){feedback(e.message);}};av.append(f);
+    av.append(button('Remove picture',()=>{v.avatarData=null;v.removeAvatar=true;draw();}));}
+  const bn=node('div',undefined,'lookRow');form.append(node('label','Banner'),bn);
+  const bp=node('select');[['none','Plain'],['aurora','Aurora'],['sunset','Sunset'],['ocean','Ocean'],['space','Space'],['forest','Forest']].forEach(([a,b])=>bp.add(new Option(b,a)));bp.value=v.banner;bp.onchange=()=>{v.banner=bp.value;v.bannerColor='';bcUse.checked=false;draw();};
+  const bc=node('input');bc.type='color';bc.value=v.bannerColor||'#2f6b45';const bcUse=node('input');bcUse.type='checkbox';bcUse.checked=!!v.bannerColor;bcUse.title='Use a plain colour';
+  bc.oninput=()=>{v.bannerColor=bc.value;bcUse.checked=true;draw();};bcUse.onchange=()=>{v.bannerColor=bcUse.checked?bc.value:'';draw();};
+  bn.append(bp,bcUse,bc);
+  if(s.canPicture){const f=node('input');f.type='file';f.accept='image/png,image/jpeg,image/webp';f.onchange=async()=>{try{v.bannerData=await shrinkPicture(f.files[0],600);v.removeBanner=false;draw();}catch(e){feedback(e.message);}};bn.append(f);
+    bn.append(button('Remove banner picture',()=>{v.bannerData=null;v.removeBanner=true;draw();}));}
+  else form.append(node('small','Profile and banner pictures need a role that can send images. Everyone can use emoji and colours.','hint'));
+  const favs=(()=>{try{return JSON.parse(localStorage.getItem('goop-favorite-games')||'[]')}catch{return []}})();
+  form.append(button('Show my favorite games ('+Math.min(5,favs.length)+')',async()=>{await api('style',{favGames:favs.slice(0,5)});feedback(favs.length?'Favorite games added to your profile.':'Favorite some games first (the Favorite button in Games).');}));
+  wrap.append(form);
+  const save=button('Save profile',async()=>{
+    await api('style',{pronouns:v.pronouns.trim(),statusText:v.statusText.trim(),statusEmoji:v.statusEmoji||'',presence:v.presence,emoji:v.emoji||null,color:v.color,banner:v.banner,bannerColor:v.bannerColor||null,
+      ...(v.avatarData?{picture:v.avatarData}:v.removeAvatar?{picture:null}:{}),...(v.bannerData?{bannerPicture:v.bannerData}:v.removeBanner?{bannerPicture:null}:{})});
+    await api('profile',{bio:v.bio.trim()});
+    if(v.label.trim()&&v.label.trim()!==me.label){await api('profile',{name:v.label.trim()});await reloadHome();}
+    delete avatarCache[user.id];messageKey='';feedback('Profile saved.');await newProfileCard(user.handle);
+  });
+  save.classList.add('primary');wrap.append(save);draw();
+}
+{const st=document.createElement('style');st.textContent='.profileForm{display:grid;gap:6px;margin:10px 0}.profileForm label{display:grid;gap:3px;font-size:.9rem}.profileForm textarea,.profileForm input:not([type=color]):not([type=checkbox]):not([type=file]){width:100%}.profilePreview{position:sticky;top:0;z-index:1;background:var(--bg,#08100c);padding-bottom:4px}';document.head.append(st);}
+// Clicking your own name in the header opens your profile.
+$('self')?.addEventListener('click',()=>profileCard(user.handle).catch(e=>feedback(e.message)));if($('self'))$('self').style.cursor='pointer';
 // Polls: 📊 next to the message box.
 const pollButton=node('button','📊','composeTool');pollButton.type='button';pollButton.title='Start a poll';pollButton.setAttribute('aria-label','Start a poll');
 $('compose').insertBefore(pollButton,$('send'));
@@ -13577,7 +13707,7 @@ $('accountBtn').onclick=()=>{
     for(const role of home.myRoles)roles.append(node('span',role.name,'roleBadge'));
     wrap.append(roles);
   }
-  wrap.append(lookEditor());
+  wrap.append(button('✏️ Edit profile',()=>editProfile().catch(e=>feedback(e.message))));
   actionForm(wrap,'Save bio',f=>{
     const bio=field(f,'Bio (shown on your profile card)','textarea');bio.maxLength=200;bio.rows=2;
     void api('profile/'+user.handle).then(p=>{bio.value=p.bio||'';}).catch(()=>{});
