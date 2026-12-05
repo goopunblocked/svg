@@ -26,5 +26,24 @@ jobs:
           for marker in goopPrograms drawGameOfDay openLeaderboard staffDashboard partyPanel openPlaylists hostParty askAboutGame; do
             for f in index.svg index.html; do grep -q "$marker" "$f" || { echo "$marker is missing from $f"; exit 1; }; done
           done
+      - name: Every script in both builds is valid JavaScript
+        run: |
+          python3 - <<'PY'
+          import re, subprocess, sys, tempfile, os
+          bad = 0
+          for name in ['index.html', 'index.svg']:
+              text = open(name, encoding='utf-8').read()
+              blocks = re.findall(r'<script(?![^>]*src=)[^>]*>(.*?)</script>', text, flags=re.S)
+              for i, s in enumerate(blocks):
+                  s = s.replace('<![CDATA[', '').replace(']]>', '')
+                  with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False) as f:
+                      f.write(s)
+                  r = subprocess.run(['node', '--check', f.name], capture_output=True, text=True)
+                  os.unlink(f.name)
+                  if r.returncode:
+                      bad += 1
+                      print(name, 'script', i, r.stderr.strip()[:400])
+          sys.exit(1 if bad else 0)
+          PY
       - name: Manifest is valid JSON
         run: python3 -c "import json; json.load(open('manifest.webmanifest')); print('ok')"
