@@ -1,0 +1,66 @@
+name: Publish Goop to npm
+
+# Every time Goop's page changes on main, a new version of the "mathhomework" npm package is
+# published, so https://cdn.jsdelivr.net/npm/mathhomework@latest/index.svg (and unpkg) stay current.
+# The version number goes up by one each time (1.0.4, 1.0.5, ...), based on what npm already has.
+#
+# Needs one repository secret here (Settings > Secrets and variables > Actions):
+#   NPM_TOKEN  an npm "Granular Access Token" with Read and write on the mathhomework package
+#              (npmjs.com > your avatar > Access Tokens > Generate New Token > Granular Access Token,
+#              and tick "Bypass two-factor authentication" so it works without your passkey)
+# Without it, this workflow does nothing.
+
+on:
+  push:
+    branches: [main]
+    paths: [index.svg, index.html, Goop.svg]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the token is set
+        id: ready
+        env:
+          TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: if [ -n "$TOKEN" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "NPM_TOKEN is not set, so nothing is published."; fi
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.ok
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.ok
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Build and publish the package
+        if: steps.ready.outputs.ok
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          python3 -c "import xml.etree.ElementTree as E; E.parse('index.svg')"
+          mkdir -p "$RUNNER_TEMP/pkg"
+          cp index.svg index.html Goop.svg "$RUNNER_TEMP/pkg/"
+          cd "$RUNNER_TEMP/pkg"
+          current=$(npm view mathhomework version 2>/dev/null || echo 1.0.0)
+          next=$(node -e "const [a,b,c]=process.argv[1].split('.').map(Number);console.log(a+'.'+b+'.'+(c+1))" "$current")
+          cat > package.json <<EOF
+          {
+            "name": "mathhomework",
+            "version": "$next",
+            "description": "Goop: games, movies, music, manga and chat in one page.",
+            "files": ["index.svg", "index.html", "Goop.svg"],
+            "license": "UNLICENSED"
+          }
+          EOF
+          npm publish --access public
+          echo "Published mathhomework@$next"
+          curl -fsS "https://purge.jsdelivr.net/npm/mathhomework@latest/index.svg" >/dev/null || true
+          curl -fsS "https://purge.jsdelivr.net/npm/mathhomework@latest/index.html" >/dev/null || true
