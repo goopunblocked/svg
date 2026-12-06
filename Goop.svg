@@ -13029,7 +13029,7 @@ $('authForm').onsubmit=async e=>{
     if(continuation && err.message==='Sign-in expired. Start again.')mode('signin');
     if(usernameOnly && err.status===400 && err.message==='Invalid input.'){
       errorText('authError','Enter your account password to sign in.');$('password').focus();
-    }else errorText('authError',err.message);
+    }else{errorText('authError',err.message);if(err.status===403&&/banned/i.test(err.message))showAppeal();}
   }
   finally{$('submitAuth').disabled=$('authSwitch').disabled=$('forgot').disabled=false;}
 };
@@ -13207,6 +13207,7 @@ async function refreshMessages(){
       if(can('kick')&&selection?.type==='text')row.append(button(m.pinned?'Unpin':'Pin',async()=>{await api('pin',{room,message:m.id,pinned:!m.pinned});messageKey='';await refreshMessages();}));
       if(!$('compose').hidden)row.append(button('Reply',()=>startReply(room,m)));
       if(replyCounts[m.id])row.append(button('🧵 '+replyCounts[m.id]+(replyCounts[m.id]===1?' reply':' replies'),()=>openThread(m)));
+      if(m.text&&m.uid!==user.id)row.append(button('Translate',()=>translateMessage(row,m.text)));
       row.append(button(isSaved(m.id)?'Saved ✓':'Save',()=>{toggleSaved(room,m);messageKey='';void refreshMessages();}));
       if(m.uid===user.id && !m.invite && Date.now()-m.time<5*60000)row.append(button('Edit',()=>editMessage(room,m)));
       if(m.uid!==user.id){row.append(button('Report',async()=>{await api('report',{room,message:m.id});feedback('Report sent to the channel admins.');}));}
@@ -13391,7 +13392,7 @@ async function summarize(){
   for(const [label,title,run] of [['📌','Pinned messages',()=>showPins().catch(e=>feedback(e.message))],['🔎','Search this channel',searchMessages],['✨','Summarize recent messages with Goop AI',()=>summarize()]]){
     const b=button(label,run);b.title=title;b.setAttribute('aria-label',title);tools.append(b);
   }
-  for(const [label,title,run,id] of [['❔','Chat commands',()=>showCommands()],['💾','Saved messages',()=>showSaved()],['👥','Friends',()=>showFriends().catch(e=>feedback(e.message))],['🏆','Chat leaderboard',()=>showLeaderboard().catch(e=>feedback(e.message))],['🪙','Goop coins and shop',()=>showShop().catch(e=>feedback(e.message))],['🛡️','Staff dashboard',()=>staffDashboard().catch(e=>feedback(e.message)),'goopDashBtn']]){
+  for(const [label,title,run,id] of [['❔','Chat commands',()=>showCommands()],['💾','Saved messages',()=>showSaved()],['👥','Friends',()=>showFriends().catch(e=>feedback(e.message))],['🏆','Chat leaderboard',()=>showLeaderboard().catch(e=>feedback(e.message))],['🪙','Goop coins and shop',()=>showShop().catch(e=>feedback(e.message))],['🏛️','Clubs',()=>showClubs().catch(e=>feedback(e.message))],['🛡️','Staff dashboard',()=>staffDashboard().catch(e=>feedback(e.message)),'goopDashBtn']]){
     const b=button(label,run);b.title=title;b.setAttribute('aria-label',title);if(id){b.id=id;b.hidden=true;}tools.append(b);
   }
   $('room').parentElement.insertBefore(tools,$('connection'));
@@ -13454,6 +13455,10 @@ async function runCommand(input){
       await api('messages/'+selection.id,{poll:{question:parts[0],options:parts.slice(1,7)},nonce:crypto.randomUUID()});$('text').value='';messageKey='';await refreshMessages();return null;}
     case 'goop':{const r=await api('goop-command',{args:arg});showPrivate('/goop '+arg,r.answer);$('text').value='';return null;}
     case 'help':case 'commands':showCommands();$('text').value='';return null;
+    case 'remind':{const m=arg.match(/^(\d+(?:\.\d+)?)\s*(m|min|mins|minutes?|h|hr|hrs|hours?|d|days?)\s+(.+)$/i);if(!m)throw Error('Use /remind 10m take a break (m = minutes, h = hours, d = days)');
+      const n=Number(m[1]),unit=m[2][0].toLowerCase(),minutes=unit==='d'?n*1440:unit==='h'?n*60:n;
+      const r=await api('remind',{minutes,text:m[3]});showPrivate('/remind '+arg,'⏰ OK! I’ll remind you '+new Date(r.at).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})+': '+m[3]);$('text').value='';return null;}
+    case 'reminders':showReminders().catch(e=>feedback(e.message));$('text').value='';return null;
     default:throw Error('Unknown command. Type /help to see them all.');
   }
 }
@@ -13462,7 +13467,7 @@ const COMMANDS=[
   ['/roll','/roll 2d6','Roll dice (like 1d20 or 2d6)'],['/coinflip','/coinflip','Flip a coin'],['/8ball','/8ball ','Ask the magic 8-ball a question'],
   ['/poll','/poll Question | answer | answer','Start a poll'],['/me','/me ','Say what you are doing'],['/shrug','/shrug','¯\\_(ツ)_/¯'],['/tableflip','/tableflip','(╯°□°)╯︵ ┻━┻'],
   ['/goop status','/goop status','Is Goop working? (only you see the answer)'],['/goop top','/goop top','Top games this week'],['/goop leaderboard','/goop leaderboard','Most active chatters this week'],
-  ['/goop events','/goop events','Upcoming events'],['/goop link','/goop link','Goop\u2019s links'],['/goop profile','/goop profile ','Someone\u2019s level and profile link'],['/help','/help','Show this list'],
+  ['/goop events','/goop events','Upcoming events'],['/goop link','/goop link','Goop\u2019s links'],['/goop profile','/goop profile ','Someone\u2019s level and profile link'],['/remind','/remind 10m ','Remind yourself later (like 10m, 2h or 1d)'],['/reminders','/reminders','Your reminders'],['/help','/help','Show this list'],
 ];
 function useCommand(fill){$('text').value=fill;hideCommandList();$('text').focus();}
 function showCommands(){
@@ -13531,6 +13536,109 @@ async function showLeaderboard(){
   table('Most active this week',r.week,x=>x.messages+' messages');table('Highest levels',r.levels,x=>'level '+x.level+' · '+x.xp+' XP');
   wrap.append(node('small','You earn 1 XP for each message. Levels get further apart as you go.','hint'));
 }
+// ---- Clubs: groups anyone can start, with their own posts ----
+async function showClubs(){
+  const wrap=dialog('Clubs');const r=await api('clubs');
+  if(!$('tools').open||$('toolTitle').textContent!=='Clubs')return;
+  wrap.append(node('p','Clubs are groups for things you like: a game, a show, a hobby. Join one or start your own.','hint'));
+  const list=node('div',undefined,'clubList');
+  for(const c of r.clubs){const b=button((c.emoji?c.emoji+' ':'')+c.name+' · '+c.members+' member'+(c.members===1?'':'s')+(c.mine?' ✓':''),()=>openClub(c.id).catch(e=>feedback(e.message)));b.title=c.about;list.append(b);}
+  if(!r.clubs.length)list.append(node('p','No clubs yet. Start the first one!','hint'));
+  wrap.append(list,node('h4','Start a club'));
+  actionForm(wrap,'Create club',f=>{const name=field(f,'Name');name.maxLength=40;const emoji=field(f,'Emoji (optional)');emoji.maxLength=4;const about=field(f,'What is it about?');about.maxLength=300;
+    return async()=>{const c=await api('club-create',{name:name.value,emoji:emoji.value,about:about.value});await openClub(c.id);};});
+}
+async function openClub(id){
+  const wrap=dialog('Club');const r=await api('club/'+encodeURIComponent(id));
+  if(!$('tools').open||$('toolTitle').textContent!=='Club')return;
+  const c=r.club;
+  wrap.append(node('h3',(c.emoji?c.emoji+' ':'')+c.name),node('p',c.about||'','hint'),node('small','Started by '+c.owner+' · '+c.members+' member'+(c.members===1?'':'s'),'hint'));
+  const acts=node('div',undefined,'gameActions');
+  if(!c.mine)acts.append(button('Join club',async()=>{await api('club-join',{club:id});await openClub(id);}));
+  else if(!c.isOwner)acts.append(button('Leave club',async()=>{await api('club-join',{club:id,leave:true});await showClubs();}));
+  if(c.isOwner||can('kick'))acts.append(button('Delete club',async()=>{if(!confirm('Delete '+c.name+' and all its posts?'))return;await api('club-delete',{club:id});await showClubs();}));
+  acts.append(button('All clubs',()=>showClubs().catch(e=>feedback(e.message))));
+  wrap.append(acts);
+  if(c.mine){const f=node('form',undefined,'clubPost');const t=node('textarea');t.maxLength=1000;t.rows=2;t.placeholder='Post to '+c.name+'…';const s=button('Post',null);s.type='submit';f.append(t,s);
+    f.onsubmit=async e=>{e.preventDefault();try{await api('club-post',{club:id,text:t.value});await openClub(id);}catch(err){feedback(err.message);}};wrap.append(f);}
+  const posts=node('div',undefined,'clubPosts');
+  for(const p of r.posts){const a=node('article',undefined,'message');const who=node('strong',p.label);who.className='author';who.onclick=()=>profileCard(p.handle).catch(e=>feedback(e.message));
+    a.append(who,node('time',new Date(p.time).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})),richText(p.text));
+    if(p.canDelete)a.append(button('Delete',async()=>{await api('club-delete',{club:id,post:p.id});await openClub(id);}));posts.append(a);}
+  if(!r.posts.length)posts.append(node('p',c.mine?'No posts yet. Say hi!':'Join to post here.','hint'));
+  wrap.append(posts,node('small','Members: '+r.members.map(m=>m.label).join(', '),'hint'));
+}
+// ---- Reminders (/remind) ----
+async function showReminders(){
+  const wrap=dialog('Reminders');const r=await api('reminders');
+  if(!$('tools').open||$('toolTitle').textContent!=='Reminders')return;
+  for(const x of r.due)wrap.append(node('p','⏰ '+x.text));
+  const ul=node('ul');for(const x of r.upcoming){const li=node('li',new Date(x.at).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})+' — '+x.text+' ');li.append(button('Cancel',async()=>{await api('remind-cancel',{id:x.id});await showReminders();}));ul.append(li);}
+  if(!r.upcoming.length)ul.append(node('li','No reminders. Type /remind 10m something in any channel.'));
+  wrap.append(ul);
+}
+async function checkReminders(){
+  if(!token)return;
+  try{const r=await api('reminders');for(const x of r.due){showPrivate('⏰ Reminder','⏰ '+x.text);feedback('⏰ '+x.text);try{if(Notification.permission==='granted'&&document.hidden)new Notification('Goop reminder',{body:x.text});}catch{}}}catch{}
+}
+{const t=setInterval(()=>void checkReminders(),30000);signal.addEventListener('abort',()=>clearInterval(t),{once:true});}
+// ---- Profile guestbook ----
+async function drawGuestbook(wrap,handle,key){
+  let r;try{r=await api('guestbook/'+encodeURIComponent(handle));}catch{return;}
+  if(!$('tools').open||$('toolTitle').textContent!=='Profile')return;
+  const box=node('div',undefined,'guestbook');box.append(node('h4','📖 Guestbook'));
+  if(handle!==user.handle){const f=node('form',undefined,'clubPost');const t=node('input');t.maxLength=300;t.placeholder='Write something nice…';const s=button('Sign',null);s.type='submit';f.append(t,s);
+    f.onsubmit=async e=>{e.preventDefault();try{await api('guestbook-sign',{handle,text:t.value});await newProfileCard(key);}catch(err){feedback(err.message);}};box.append(f);}
+  for(const g of r.entries){const a=node('p');a.append(node('strong',g.label+': '),g.text+' ',node('small',new Date(g.time).toLocaleDateString(),'hint'));
+    if(g.canDelete)a.append(' ',button('✕',async()=>{await api('guestbook-delete',{id:g.id});await newProfileCard(key);}));box.append(a);}
+  if(!r.entries.length)box.append(node('p',handle===user.handle?'Nobody has signed your guestbook yet.':'Be the first to sign!','hint'));
+  wrap.append(box);
+}
+// ---- Translate a message, on this device ----
+async function translateMessage(row,text){
+  const want=(navigator.language||'en').slice(0,2);
+  let out=row.querySelector('.translation');if(!out){out=node('p','Translating…','translation hint');row.append(out);}
+  try{
+    if('Translator' in self){
+      let from='';
+      if('LanguageDetector' in self){const d=await LanguageDetector.create();from=(await d.detect(text))[0]?.detectedLanguage||'';}
+      if(from&&from===want){out.textContent='This is already in your language.';return;}
+      if(from&&(await Translator.availability({sourceLanguage:from,targetLanguage:want}))!=='unavailable'){
+        const tr=await Translator.create({sourceLanguage:from,targetLanguage:want});out.textContent='🌐 '+await tr.translate(text);return;}
+    }
+    const ask=goopAI();const lang=new Intl.DisplayNames(['en'],{type:'language'}).of(want)||'English';
+    const a=await ask('Translate this chat message into '+lang+'. Reply with only the translation.\n\n'+text.slice(0,500),t=>{out.textContent='🌐 '+t;});
+    out.textContent='🌐 '+a.text.trim();
+  }catch(e){out.textContent='Could not translate here. Translating needs Chrome’s built-in translator or a browser that can run Goop AI ('+e.message+').';}
+}
+// ---- Ban appeals ----
+function showAppeal(){
+  let box=document.getElementById('goopAppeal');if(box)box.remove();
+  box=node('div',undefined,'appealBox');box.id='goopAppeal';
+  const t=node('textarea');t.rows=3;t.maxLength=1000;t.placeholder='Why should the ban be lifted? Be honest and polite.';
+  const out=node('p','','hint');
+  const send=async text=>{
+    const res=await fetch(new URL('/api/chat/appeal',base),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('username').value.trim(),password:$('password').value,...(text?{text}:{})})});
+    const d=await res.json().catch(()=>({}));if(!res.ok)throw Error(d.error||'HTTP '+res.status);return d;
+  };
+  const check=async()=>{try{const d=await send();out.textContent=d.appeal?'Your appeal is '+d.appeal.status+(d.appeal.reply?'. Staff said: '+d.appeal.reply:'.'):'You have not appealed yet.';if(!d.banned)out.textContent+=' Your account is not banned any more: sign in!';}catch(e){out.textContent=e.message;}};
+  box.append(node('h3','Appeal this ban'),t,button('Send appeal',async()=>{try{await send(t.value.trim());out.textContent='Appeal sent. Staff will review it. Check back later.';t.value='';}catch(e){out.textContent=e.message;}}),button('Check my appeal',check),out);
+  $('authError').after(box);void check();
+}
+async function showAppeals(){
+  const wrap=dialog('Ban appeals');const r=await api('appeals');
+  if(!$('tools').open||$('toolTitle').textContent!=='Ban appeals')return;
+  for(const a of r.appeals){
+    const box=node('div',undefined,'appealItem');
+    box.append(node('strong',a.label+' (@'+a.handle+') · '+a.status),node('p',a.text),node('small','Sent '+new Date(a.time).toLocaleString()+(a.status==='open'?' · banned '+(a.until?'until '+new Date(a.until).toLocaleDateString():'permanently'):a.reply?' · reply: '+a.reply:''),'hint'));
+    if(a.status==='open'){const reply=node('input');reply.placeholder='Reply (optional)';reply.maxLength=300;
+      box.append(reply,button('Lift ban',async()=>{await api('appeal-decide',{id:a.id,accept:true,reply:reply.value});await showAppeals();}),button('Keep ban',async()=>{await api('appeal-decide',{id:a.id,accept:false,reply:reply.value});await showAppeals();}));}
+    wrap.append(box);
+  }
+  if(!r.appeals.length)wrap.append(node('p','No appeals.','hint'));
+}
+{const st=document.createElement('style');st.textContent='.clubList{display:grid;gap:6px}.clubList button{text-align:left}.clubPost{display:flex;gap:6px;margin:8px 0}.clubPost textarea,.clubPost input{flex:1}.clubPosts{display:grid;gap:4px;margin:8px 0}'
+  +'.guestbook{border-top:1px solid rgba(127,127,127,.3);margin-top:10px;padding-top:6px}.translation{font-style:italic;flex-basis:100%}.appealBox{display:grid;gap:6px;margin-top:12px;text-align:left}.appealItem{border:1px solid rgba(127,127,127,.3);border-radius:8px;padding:8px;margin:6px 0;display:grid;gap:4px}';document.head.append(st);}
 // ---- Goop coins and the cosmetic shop (coins are earned, never bought) ----
 async function showShop(){
   const wrap=dialog('Goop coins');const w=await api('wallet');
@@ -13625,6 +13733,7 @@ async function staffDashboard(){
     const s=node('div');s.append(node('strong',String(n)),node('small',l));stats.append(s);}
   wrap.append(stats);
   if(d.openReports&&can('reports'))wrap.append(button('Review reports',()=>$('review').click()));
+  if(can('tempBan'))wrap.append(button('Ban appeals',()=>showAppeals().catch(e=>feedback(e.message))));
   const gb=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':Math.round(b/1e3)+' KB';
   if(d.usage){
     wrap.append(node('h4','Data sent to visitors'));
@@ -13726,6 +13835,7 @@ async function newProfileCard(key){
     if(p.friend){const label={none:'Add friend',sent:'Request sent (cancel)',received:'Accept friend request',friends:'Remove friend'}[p.friend];
       row.append(button(label,async()=>{await api('friend',{handle:p.handle,op:p.friend==='received'?'accept':p.friend==='none'?'add':'remove'});await newProfileCard(key);}));}
   }
+  if(p.handle)void drawGuestbook(wrap,p.handle,key);
   if(p.handle)row.append(button('Copy profile link',async()=>{const base=String(window.GOOP_BACKEND_URL||location.origin).replace(/\/$/,'');await navigator.clipboard.writeText(base+'/u/'+encodeURIComponent(p.handle));feedback('Profile link copied.');}));
   wrap.append(row);
 }
