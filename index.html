@@ -11715,7 +11715,7 @@ function homeSection(id,title,after){
   let sec=$(id);if(sec)return sec;
   sec=document.createElement('section');sec.id=id;sec.hidden=true;
   const h=document.createElement('h2');h.textContent=title;const shelf=document.createElement('div');shelf.className='shelf';
-  sec.append(h,shelf);(after&&$(after)||$('favorites')).after(sec);return sec;
+  sec.append(h,shelf);(after&&$(after)||$('favorites')).after(sec);scheduleHomeLayout();return sec;
 }
 // ----- Game of the day: the same pick for everyone today -----
 async function drawGameOfDay(){
@@ -11872,7 +11872,8 @@ async function openOwnDomain(){
     record('CNAME',info.cname,'For DNS providers that allow CNAMEs (FreeDNS usually does not). Follows the server if its address changes.'),
     p('Wait a few minutes, then open your domain. If you use Cloudflare, set the record to "DNS only" (grey cloud).'));
 }
-function drawTools(){
+function drawTools(){drawToolStrip();}
+function drawOldTools(){
   const sec=homeSection('homeTools','Tools','favorites');
   sec.querySelector('.shelf').replaceChildren(chip('Notes','Your scratch pad',openNotes),chip('Calculator','Quick maths',openCalculator),chip('Timer','Countdown or stopwatch',openTimer),chip('Achievements','See what you have earned',openAchievements),chip('Shortcuts','Keys for everything',shortcutHelp),chip('Your own link','Point your domain at Goop',openOwnDomain));
   sec.hidden=false;
@@ -12242,6 +12243,128 @@ void (async()=>{
   },true);
 })();
 buildExtrasSettings();applyLook();drawTools();drawSavedTabs();
+// ================= Home layout: categories first, a few rows, the rest under "More for you" =================
+const HOME_ROWS={recents:'Continue playing',dailyChallenge:'Daily challenge',watching:'Continue watching',friendsPlaying:'Friends are playing',
+  gameOfDay:'Game of the day',favorites:'Favorite games',savedTabs:'Tabs from last time',watchlist:'Your watchlist',reading:'Continue reading',
+  trending:'Trending this week',topRated:'Top rated',homeEvents:'Upcoming events'};
+const LAYOUT_KEY='goop-home-layout',SHOWN_ROWS=3;
+const homeLayout=()=>{const l=readJSON(LAYOUT_KEY,{});return {order:Array.isArray(l.order)?l.order:[],hidden:Array.isArray(l.hidden)?l.hidden:[]};};
+// var (not let): rows created earlier in start-up call scheduleHomeLayout before this line runs.
+var rowsBox,moreBox,layoutTimer;
+function rowTitle(id){return HOME_ROWS[id]||document.getElementById(id)?.querySelector('h2')?.textContent||id;}
+function allRowIds(){
+  const lay=homeLayout(),collections=[...document.querySelectorAll('section[id^="homeCollection"]')].map(s=>s.id);
+  return [...new Set([...lay.order,...Object.keys(HOME_ROWS),...collections])].filter(id=>document.getElementById(id)?.tagName==='SECTION');
+}
+function layoutHome(){
+  if(!rowsBox)return;
+  const lay=homeLayout(),more=moreBox.querySelector('.moreRows');let shown=0,extra=0;
+  for(const id of allRowIds()){
+    const s=document.getElementById(id),off=lay.hidden.includes(id);s.classList.toggle('userHidden',off);
+    const visible=!s.hidden&&!off;
+    if(visible&&shown<SHOWN_ROWS){rowsBox.append(s);shown++;}else{more.append(s);if(visible)extra++;}
+  }
+  moreBox.hidden=!extra;moreBox.querySelector('summary').textContent='More for you ('+extra+')';
+}
+function scheduleHomeLayout(){clearTimeout(layoutTimer);layoutTimer=setTimeout(layoutHome,60);}
+function customizeHome(){
+  const body=openDialog('Customize Home');
+  const intro=document.createElement('p');intro.className='muted';intro.textContent='The first '+SHOWN_ROWS+' rows that have something in them show on Home; the rest are under "More for you". Move rows up or down, or switch them off.';
+  const list=document.createElement('div');list.className='layoutList';
+  const draw=()=>{
+    const lay=homeLayout(),ids=allRowIds();
+    list.replaceChildren(...ids.map((id,i)=>{
+      const row=document.createElement('div');row.className='layoutRow';
+      const on=document.createElement('input');on.type='checkbox';on.checked=!lay.hidden.includes(id);on.setAttribute('aria-label','Show '+rowTitle(id));
+      on.onchange=()=>{const l=homeLayout();l.order=allRowIds();l.hidden=on.checked?l.hidden.filter(x=>x!==id):[...l.hidden,id];writeJSON(LAYOUT_KEY,l);layoutHome();};
+      const name=document.createElement('span');name.textContent=rowTitle(id);
+      const move=d=>()=>{const l=homeLayout(),o=allRowIds(),j=i+d;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];l.order=o;writeJSON(LAYOUT_KEY,l);layoutHome();draw();};
+      const up=btn('↑',move(-1)),down=btn('↓',move(1));up.disabled=i===0;down.disabled=i===ids.length-1;up.title='Move up';down.title='Move down';
+      row.append(on,name,up,down);return row;
+    }));
+  };
+  body.append(intro,list,btn('Reset to normal',()=>{writeJSON(LAYOUT_KEY,{});layoutHome();draw();}));draw();
+}
+// ----- Spin the wheel: a random pick from your favorites, recent games or the catalog -----
+async function spinWheel(){
+  const body=openDialog('Spin the wheel');
+  let pool=favorites.length>=2?favorites:recent.length>=2?recent:[];
+  if(pool.length<2){try{const list=await catalog('ugs');pool=[...list].sort(()=>Math.random()-.5).slice(0,8).map(g=>({source:'ugs',name:g.name}));}catch{}}
+  pool=pool.slice(0,10);
+  if(pool.length<2){body.append(document.createTextNode('Favorite a few games first, then spin!'));return;}
+  const c=document.createElement('canvas');c.width=c.height=320;c.className='wheel';const ctx=c.getContext('2d');
+  const note=document.createElement('p');note.className='muted';note.textContent=favorites.length>=2?'Spinning your favorite games.':recent.length>=2?'Spinning your recent games.':'Spinning 8 random games.';
+  const out=document.createElement('p');out.className='wheelWinner';
+  const colors=['#2f8f4e','#1d6b52','#3b2a7a','#7a2b2b','#05628a','#a37f1a','#5b2a7a','#14532d','#7a4b2b','#2a5b7a'];
+  let angle=0;
+  const draw=()=>{const n=pool.length,seg=2*Math.PI/n;ctx.clearRect(0,0,320,320);
+    pool.forEach((g,i)=>{ctx.beginPath();ctx.moveTo(160,160);ctx.arc(160,160,150,angle+i*seg,angle+(i+1)*seg);ctx.fillStyle=colors[i%colors.length];ctx.fill();
+      ctx.save();ctx.translate(160,160);ctx.rotate(angle+(i+.5)*seg);ctx.fillStyle='#fff';ctx.font='bold 13px Lexend,system-ui';ctx.textAlign='right';ctx.fillText(g.name.slice(0,18),140,5);ctx.restore();});
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(300,150);ctx.lineTo(320,160);ctx.lineTo(300,170);ctx.fill();};
+  draw();
+  let spinning=false;
+  const spin=btn('Spin!',()=>{if(spinning)return;spinning=true;out.textContent='';const total=8+Math.random()*6,start=performance.now(),from=angle;
+    const step=t=>{const k=Math.min(1,(t-start)/3000),ease=1-Math.pow(1-k,3);angle=from+total*ease*2*Math.PI;draw();
+      if(k<1)return requestAnimationFrame(step);
+      spinning=false;const n=pool.length,seg=2*Math.PI/n,at=((2*Math.PI-(angle%(2*Math.PI)))%(2*Math.PI));const g=pool[Math.floor(at/seg)%n];
+      out.replaceChildren(document.createTextNode('🎉 '+g.name+'  '),btn('Play it',()=>{$('playerDialog').close();void openGame(lite(g));}));};
+    requestAnimationFrame(step);});
+  spin.classList.add('primary');body.append(note,c,spin,out);
+}
+// ----- Friends are playing (filled in by Goop Chat while you're signed in) -----
+function drawFriendsPlaying(){
+  const sec=homeSection('friendsPlaying','Friends are playing','recents');
+  const list=(window.goopFriendsPlaying||[]).filter(f=>f.playing);
+  sec.querySelector('.shelf').replaceChildren(...list.map(f=>chip(f.playing,f.label,async()=>{const g=await findGame({name:f.playing});if(g)await openGame(g);else toast(f.label+' is playing something Goop can’t open here.');})));
+  sec.hidden=!list.length;scheduleHomeLayout();
+}
+addEventListener('goop-friends',drawFriendsPlaying);
+// ----- Small tools strip and back-to-top -----
+function drawToolStrip(){
+  if($('toolStrip'))return;
+  const strip=document.createElement('div');strip.className='toolStrip';strip.id='toolStrip';
+  for(const [label,title,run] of [['📝 Notes','Your scratch pad',openNotes],['🧮 Calculator','Quick maths',openCalculator],['⏱️ Timer','Countdown or stopwatch',openTimer],
+    ['🎡 Spin','Spin the wheel for a game',spinWheel],['🏆 Achievements','What you have earned',openAchievements],['🔗 Your own link','Point your domain at Goop',openOwnDomain],
+    ['⌨️ Shortcuts','Keys for everything',shortcutHelp],['⚙️ Customize Home','Choose which rows show',customizeHome]]){
+    const b=btn(label,run);b.title=title;strip.append(b);
+  }
+  $('categories').after(strip);
+}
+function setupHomeLayout(){
+  const cats=$('categories');if(!cats||rowsBox)return;
+  ($('universalResults')||$('homeSearchForm')).after(cats);cats.classList.add('compactTiles');
+  drawToolStrip();
+  rowsBox=document.createElement('div');rowsBox.id='homeRows';
+  moreBox=document.createElement('details');moreBox.id='homeMore';moreBox.hidden=true;
+  const sum=document.createElement('summary');const more=document.createElement('div');more.className='moreRows';moreBox.append(sum,more);
+  try{moreBox.open=localStorage.getItem('goop-home-more')==='open';}catch{}
+  moreBox.addEventListener('toggle',()=>{try{localStorage.setItem('goop-home-more',moreBox.open?'open':'')}catch{}});
+  $('toolStrip').after(rowsBox,moreBox);
+  new MutationObserver(scheduleHomeLayout).observe($('home'),{subtree:true,attributes:true,attributeFilter:['hidden']});
+  const top=document.createElement('button');top.type='button';top.className='toTop';top.textContent='↑';top.title='Back to top';top.hidden=true;
+  top.onclick=()=>scrollTo({top:0,behavior:'smooth'});document.body.append(top);
+  addEventListener('scroll',()=>{top.hidden=scrollY<700;},{passive:true});
+  layoutHome();
+}
+{
+  const st=document.createElement('style');
+  // Goop's Home styles use strong !important rules, so these match them in strength.
+  const H='html body #goopPage .home #categories.compactTiles';
+  st.textContent=H+'{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(128px,1fr))!important;gap:8px!important;margin:12px 0 10px!important}'
+   +H+' .tile{grid-column:auto!important;grid-row:auto!important;min-height:0!important;height:auto!important;padding:10px 12px!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important}'
+   +H+' .tile .detail{display:none!important}'+H+' .tile .ico{width:32px!important;height:32px!important;min-width:32px!important;margin:0!important}'+H+' .tile .ico svg{width:20px!important;height:20px!important}'
+   +H+' .tile .name,'+H+' .t-games .name{font-size:15px!important;font-weight:700!important;letter-spacing:0!important}'
+   +'html body #goopPage .home .hero-title{margin-bottom:6px!important}'
+   +'.toolStrip{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}.toolStrip .btn{padding:5px 10px;font-size:.86rem}'
+   +'#homeRows section,#homeMore section{margin:10px 0}#homeRows h2,#homeMore h2{font-size:1.05rem;margin:4px 0 6px}'
+   +'#homeMore{margin:8px 0 18px;border:1px solid var(--line,#2a3a30);border-radius:12px;padding:6px 12px}#homeMore summary{cursor:pointer;font-weight:600;padding:6px 0}'
+   +'section.userHidden{display:none!important}.layoutList{display:grid;gap:4px;margin:8px 0}.layoutRow{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center}.layoutRow .btn{padding:2px 9px}'
+   +'.wheel{display:block;margin:8px auto;max-width:100%}.wheelWinner{font-size:1.2rem;font-weight:700;text-align:center;min-height:1.5em}'
+   +'.toTop{position:fixed;right:18px;bottom:18px;z-index:50;width:44px;height:44px;border-radius:50%;border:1px solid var(--line,#2a3a30);background:var(--panel,#0f1a14);color:inherit;font-size:20px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)}';
+  document.head.append(st);
+}
+setupHomeLayout();
+
 setTimeout(()=>{void drawGameOfDay();void drawTopRated();},0);
 setTimeout(()=>showTour(),1200);
 
@@ -13639,6 +13762,15 @@ async function showParties(){
   for(const [label,title,run] of [['📅','Events',()=>showEvents().catch(e=>feedback(e.message))],['🎬','Live watch parties',()=>showParties().catch(e=>feedback(e.message))]]){
     const b=button(label,run);b.title=title;b.setAttribute('aria-label',title);tools?.insertBefore(b,tools.firstChild);
   }
+}
+
+// ---------- Tell Home what friends are playing (for its "Friends are playing" row) ----------
+{
+  let friendsTimer=0;
+  const share=async()=>{if(!token)return;try{const f=await api('friends');window.goopFriendsPlaying=f.friends.filter(x=>x.playing).map(x=>({label:x.label,handle:x.handle,playing:x.playing}));dispatchEvent(new Event('goop-friends'));}catch{}};
+  const startSharing=()=>{clearInterval(friendsTimer);void share();friendsTimer=setInterval(share,60000);};
+  signal.addEventListener('abort',()=>clearInterval(friendsTimer),{once:true});
+  const original=afterSignIn;afterSignIn=async(...a)=>{startSharing();return original(...a);};
 }
 // Polls: 📊 next to the message box.
 const pollButton=node('button','📊','composeTool');pollButton.type='button';pollButton.title='Start a poll';pollButton.setAttribute('aria-label','Start a poll');
