@@ -1,0 +1,56 @@
+name: Update gateways.json
+
+# Every hour, asks the Goop server which of its addresses are in use (/api/gateways) and saves them
+# in gateways.json. Goop reads that file from jsDelivr when it opens and uses the first address that
+# answers, so a network that blocks one address doesn't stop Goop. Any domain pointed at the server
+# (an A record or CNAME) is picked up by itself after someone opens it once.
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gateways
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ask the server for its addresses
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          current = json.load(open('gateways.json'))
+          fallback = 'https://136-64-187-203.sslip.io'
+          found = None
+          for base in current + [fallback]:
+              try:
+                  with urllib.request.urlopen(base.rstrip('/') + '/api/gateways', timeout=15) as r:
+                      found = json.load(r).get('gateways')
+                      if isinstance(found, list): break
+              except Exception as e:
+                  print('No answer from', base, '-', e)
+          if not found:
+              print('No server answered; gateways.json stays as it is.'); raise SystemExit(0)
+          # The server's own list, plus the address made from its IP as a last resort.
+          new = [u for u in found if isinstance(u, str) and u.startswith('https://')][:25]
+          if fallback not in new: new.append(fallback)
+          if new != current:
+              open('gateways.json', 'w').write(json.dumps(new, indent=2) + '\n')
+              print('Updated:', new)
+          else:
+              print('No change.')
+          PY
+      - name: Save and refresh jsDelivr
+        run: |
+          if git diff --quiet gateways.json; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -am "Update gateways.json from the Goop server"
+          git push -q origin HEAD:main
+          curl -s "https://purge.jsdelivr.net/gh/goopunblocked/svg@main/gateways.json" || true
