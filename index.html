@@ -11332,7 +11332,7 @@ for(const k of fields)$(k).addEventListener('change',updateSettings);
 $('exportSettings').onclick=()=>{let blob=new Blob([JSON.stringify({settings,bookmarks},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='goop-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('clearData').onclick=()=>{if(!confirm('Reset all Goop settings and bookmarks?'))return;settings={...defaults};bookmarks=[];gameCache={};save();syncSettings();renderBookmarks();toast('Goop data reset')};
 
-const standaloneGames=[{"name": "2048"}, {"name": "Snake"}, {"name": "Tic Tac Toe"}, {"name": "Goop Flap"}, {"name": "Minesweeper"}, {"name": "Goop Word"}, {"name": "Sudoku"}, {"name": "Play a friend"}, {"name": "Online chess"}, {"name": "Online checkers"}, {"name": "Battleship"}, {"name": "Goop Cards"}, {"name": "Trivia night"}, {"name": "Typing race"}];
+const standaloneGames=[{"name": "2048"}, {"name": "Snake"}, {"name": "Tic Tac Toe"}, {"name": "Goop Flap"}, {"name": "Minesweeper"}, {"name": "Goop Word"}, {"name": "Sudoku"}, {"name": "Play a friend"}, {"name": "Online chess"}, {"name": "Online checkers"}, {"name": "Battleship"}, {"name": "Goop Cards"}, {"name": "Trivia night"}, {"name": "Typing race"}, {"name": "Mancala"}, {"name": "Dots and Boxes"}, {"name": "Draw and guess"}, {"name": "Mafia"}];
 sources.offline={label:'Built-in games',owner:'',file:''};
 const originalShowGames=showGames;
 showGames=async function(q=''){
@@ -11347,7 +11347,7 @@ showGames=async function(q=''){
  if(!n.childElementCount)notice('No matching built-in games.');
 };
 
-const builtin={'2048':'game-2048',Snake:'game-snake','Tic Tac Toe':'game-tic-tac-toe','Goop Flap':'game-flap',Minesweeper:'game-mines','Goop Word':'game-word',Sudoku:'game-sudoku','Play a friend':'game-duel','Online chess':'game-duel','Online checkers':'game-duel',Battleship:'game-duel','Goop Cards':'game-duel','Trivia night':'game-duel','Typing race':'game-duel'};
+const builtin={'2048':'game-2048',Snake:'game-snake','Tic Tac Toe':'game-tic-tac-toe','Goop Flap':'game-flap',Minesweeper:'game-mines','Goop Word':'game-word',Sudoku:'game-sudoku','Play a friend':'game-duel','Online chess':'game-duel','Online checkers':'game-duel',Battleship:'game-duel','Goop Cards':'game-duel','Trivia night':'game-duel','Typing race':'game-duel','Mancala':'game-duel','Dots and Boxes':'game-duel','Draw and guess':'game-duel','Mafia':'game-duel'};
 const openBuiltin=name=>{window.goopDuelPick=window.goopDuelTiles?.[name]||'';goopNavigate(builtin[name]);if(window.goopDuelPick)window.dispatchEvent(new Event('goop-duel-pick'));};
 const multiplayer=[{name:'skribbl.io',url:'https://skribbl.io/'},{name:'Gartic Phone',url:'https://garticphone.com/'}];
 sources.multiplayer={label:'Multiplayer'};
@@ -11381,6 +11381,26 @@ function openDialog(title){
   const d=$('playerDialog');document.body.append(d);$('playerTitle').textContent=title;$('playerNotice').textContent='';
   const body=$('playerBody');body.inviteRequest=null;body.replaceChildren();if(!d.open)d.showModal();return body;
 }
+// A speedrun timer that floats over the game. Personal bests are kept per game on this device.
+function speedrunTimer(g){
+  const old=document.getElementById('goopSpeedrun');if(old){old.stop?.();old.remove();if(old.dataset.game===idOf(g))return;}
+  const key='goop-speedrun:'+idOf(g),data=readJSON(key,{pb:0,runs:[]});
+  const box=document.createElement('div');box.id='goopSpeedrun';box.dataset.game=idOf(g);box.setAttribute('role','timer');
+  const time=document.createElement('strong'),pb=document.createElement('small'),runs=document.createElement('small');
+  const fmt=ms=>{const m=Math.floor(ms/60000),s=Math.floor(ms%60000/1000),c=Math.floor(ms%1000/10);return (m?m+':'+String(s).padStart(2,'0'):String(s))+'.'+String(c).padStart(2,'0');};
+  let start=0,raf=0,elapsed=0;
+  const show=()=>{time.textContent=fmt(start?Date.now()-start:elapsed);pb.textContent='Best: '+(data.pb?fmt(data.pb):'none yet');runs.textContent=data.runs.length?'Last: '+data.runs.slice(0,3).map(fmt).join(', '):'';};
+  const tick=()=>{show();raf=requestAnimationFrame(tick);};
+  const go=btn('Start',()=>{if(start){elapsed=Date.now()-start;start=0;cancelAnimationFrame(raf);go.textContent='Start';
+      data.runs=[elapsed,...data.runs].slice(0,10);const best=!data.pb||elapsed<data.pb;if(best)data.pb=elapsed;writeJSON(key,data);show();if(best)toast('New personal best: '+fmt(elapsed));}
+    else{start=Date.now();elapsed=0;go.textContent='Stop';tick();}});
+  const reset=btn('Reset',()=>{start=0;elapsed=0;cancelAnimationFrame(raf);go.textContent='Start';show();});
+  const clear=btn('Clear best',()=>{if(!confirm('Clear your best time for this game?'))return;data.pb=0;data.runs=[];writeJSON(key,data);show();});
+  const close=btn('Close',()=>{cancelAnimationFrame(raf);box.remove();});
+  const row=document.createElement('div');row.append(go,reset,clear,close);
+  box.append(time,pb,runs,row);box.stop=()=>cancelAnimationFrame(raf);
+  ($('playerDialog').open?$('playerDialog'):document.body).append(box);show();go.focus();
+}
 function gameTools(host,g,error=()=>''){
   const bar=document.createElement('div');bar.className='gameActions';
   const star=btn('Favorite',()=>toggleFavorite(g));star.dataset.favoriteGame=idOf(g);
@@ -11388,7 +11408,8 @@ function gameTools(host,g,error=()=>''){
   // Thumbs up or down, one per visitor; ratings nudge Trending.
   const up=btn('👍',()=>rateGame(g,1)),down=btn('👎',()=>rateGame(g,-1));up.title='I like this game';down.title='Not for me';
   up.dataset.rate='1';down.dataset.rate='-1';bar.append(up,down,btn('⭐ Reviews',()=>openReviews(g)),btn('Ask AI about this game',()=>askAboutGame(g)));
-  if(g.source==='offline'&&BOARDS_FOR[g.name])bar.append(btn('🏆 Leaderboard',()=>openLeaderboard(g.name)));
+  if(g.source==='offline'&&BOARDS_FOR[g.name])bar.append(btn('Leaderboard',()=>openLeaderboard(g.name)));
+  bar.append(btn('Speedrun timer',()=>speedrunTimer(g)));
   const show=r=>{if(!r)return;up.textContent='👍 '+r.up;down.textContent='👎 '+r.down;up.classList.toggle('primary',r.mine===1);down.classList.toggle('primary',r.mine===-1);};
   bar.showRating=show;
   const tip=document.createElement('details');tip.className='controlsTip';
@@ -12002,6 +12023,8 @@ function showTour(force=false){
     +'#goopMusicOverlay.mini{inset:auto 16px 16px auto!important;width:340px;max-width:calc(100vw - 32px);background:transparent!important;padding:0!important;display:block!important;overflow:visible!important}'
     +'#goopMusicOverlay.mini section{padding:10px!important;gap:6px!important}#goopMusicOverlay.mini h2,#goopMusicOverlay.mini .lyrics{display:none}#goopMusicOverlay.mini strong{font-size:14px!important}'
     +'.lyrics{max-height:260px;overflow-y:auto;line-height:1.5;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,.25)}.lyricLine{margin:2px 0;opacity:.7}.lyricLine.now{opacity:1;font-weight:700;color:#86efac}'
+    +'#goopSpeedrun{position:fixed;top:12px;right:12px;z-index:2147483000;background:rgba(10,20,14,.92);color:#fff;border:1px solid rgba(134,239,172,.5);border-radius:12px;padding:8px 12px;display:grid;gap:2px;min-width:170px;font-variant-numeric:tabular-nums;box-shadow:0 6px 20px rgba(0,0,0,.4)}'
+    +'#goopSpeedrun strong{font-size:1.7rem}#goopSpeedrun div{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}#goopSpeedrun .btn{padding:2px 8px;font-size:.8rem}.gotwNote{font-weight:700;color:#86efac}'
     +'.playlistSong{margin:4px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.playlistSong .btn{padding:2px 8px}'
     +'.manga-reader[data-mode=single] img,.manga-reader[data-mode=rtl] img{cursor:pointer;max-height:88vh;object-fit:contain}';
   document.head.append(style);
@@ -12015,10 +12038,10 @@ const showScore=(b,s)=>LOWER(b)?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'
 window.goopScore=(board,score,lower=false)=>{
   if(!Number.isSafeInteger(score)||score<=0)return;
   const key='goop-best:'+board,old=Number(localStorage.getItem(key)||0);
-  if(!old||(lower?score<old:score>old)){try{localStorage.setItem(key,String(score))}catch{}if(old)toast('🏅 New personal best: '+showScore(board,score));}
+  if(!old||(lower?score<old:score>old)){try{localStorage.setItem(key,String(score))}catch{}if(old)toast('New personal best: '+showScore(board,score));}
 };
 async function openLeaderboard(name){
-  const boards=BOARDS_FOR[name];const body=openDialog('🏆 '+name+' leaderboard');
+  const boards=BOARDS_FOR[name];const body=openDialog(name+' leaderboard');
   const pick=document.createElement('select');pick.className='field';boards.forEach(([b,l])=>pick.add(new Option(l,b)));if(boards.length===1)pick.hidden=true;
   const list=document.createElement('ol');list.className='leaderList';const mine=document.createElement('p');
   const nameBox=document.createElement('input');nameBox.className='field';nameBox.placeholder='Name for the leaderboard';nameBox.maxLength=20;
@@ -12040,12 +12063,13 @@ async function openLeaderboard(name){
     weekBox.replaceChildren();
     if(d.week){
       const left=Math.max(0,d.week.endsAt-Date.now()),days=Math.floor(left/86400000),hours=Math.floor(left%86400000/3600000);
-      const h=document.createElement('h4');h.textContent='🏆 Weekly tournament · ends in '+(days?days+'d ':'')+hours+'h';weekBox.append(h);
+      const h=document.createElement('h4');h.textContent='Weekly tournament · ends in '+(days?days+'d ':'')+hours+'h';weekBox.append(h);
       if(d.week.champion){const c=document.createElement('p');c.textContent='Last week’s champion: '+d.week.champion.name+' ('+showScore(d.board,d.week.champion.score)+')';weekBox.append(c);}
       const ol=document.createElement('ol');ol.className='leaderList';
       ol.append(...(d.week.top.length?d.week.top.map(x=>Object.assign(document.createElement('li'),{textContent:x.name+' — '+showScore(d.board,x.score)})):[Object.assign(document.createElement('li'),{textContent:'No scores this week yet.'})]));
       const n=document.createElement('small');n.className='muted';n.textContent='Resets every Monday. The winner gets 100 Goop coins and a trophy badge if they are signed in to Goop Chat on this device.';
       weekBox.append(ol,n);
+      void gameOfWeek().then(w=>{if(w?.board===d.board){const p=document.createElement('p');p.className='gotwNote';p.textContent='This is the game of the week: the top 3 also win 300, 200 and 100 coins and a Game of the week badge.';weekBox.prepend(p);}});
     }
   }
   async function load(){list.replaceChildren(Object.assign(document.createElement('li'),{textContent:'Loading…'}));
@@ -12295,9 +12319,15 @@ function challengeState(){return readJSON('goop-challenge',{});}
 function drawChallenge(){
   const c=todaysChallenge(),s=challengeState(),done=s.done===dayKey();
   const sec=homeSection('dailyChallenge','Daily challenge','homeTools');
-  sec.querySelector('.shelf').replaceChildren(chip((done?'✅ ':'🎯 ')+c.text,done?'Done! Streak: '+(s.streak||1)+' day'+((s.streak||1)>1?'s':''):'Tap to play'+(s.streak?' · streak '+s.streak:''),()=>openGame({source:'offline',name:c.game})));
+  sec.querySelector('.shelf').replaceChildren(chip((done?'Done: ':'')+c.text,done?'Done! Streak: '+(s.streak||1)+' day'+((s.streak||1)>1?'s':''):'Tap to play'+(s.streak?' · streak '+s.streak:''),()=>openGame({source:'offline',name:c.game})));
   sec.hidden=false;
+  void gameOfWeek().then(w=>{if(!w)return;const name=Object.keys(BOARDS_FOR).find(n=>BOARDS_FOR[n].some(([b])=>b===w.board));if(!name)return;
+    const left=Math.max(0,w.week.endsAt-Date.now()),d=Math.floor(left/86400000),h=Math.floor(left%86400000/3600000);
+    const leader=w.week.top[0];
+    sec.querySelector('.shelf').append(chip('Game of the week: '+name,'Top 3 win 300, 200 and 100 coins · '+(leader?'leader: '+leader.name+' · ':'')+'ends in '+(d?d+'d ':'')+h+'h',()=>openLeaderboard(name)));});
 }
+let gotwJob=null;
+function gameOfWeek(){return gotwJob||=fetch(playsBase()+'/api/plays/gotw?voter='+visitorId(),{signal:AbortSignal.timeout(15000)}).then(r=>r.ok?r.json():null).catch(()=>{gotwJob=null;return null;});}
 {
   const original=window.goopScore;
   window.goopScore=(board,score,lower=false)=>{
@@ -12307,7 +12337,7 @@ function drawChallenge(){
     if(c.lower?score>0&&score<=c.target:score>=c.target){
       const yesterday=new Date(Date.now()-86400000).toISOString().slice(0,10);
       s.streak=s.done===yesterday?(s.streak||0)+1:1;s.done=dayKey();writeJSON('goop-challenge',s);
-      toast('🎯 Daily challenge complete! Streak: '+s.streak+' · +20 Goop coins in chat');window.goopEarn?.('challenge');bumpStat('challenges');drawChallenge();
+      toast('Daily challenge complete! Streak: '+s.streak+' · +20 Goop coins in chat');window.goopEarn?.('challenge');bumpStat('challenges');drawChallenge();
     }
   };
   ACHIEVEMENTS.push(['challenger','Challenger','Finish 5 daily challenges',x=>(x.challenges||0)>=5]);
@@ -13779,7 +13809,8 @@ async function showShop(){
   const wrap=dialog('Goop coins');const w=await api('wallet');
   if(!$('tools').open||$('toolTitle').textContent!=='Goop coins')return;
   const t=w.earnedToday||{};
-  wrap.append(node('h3','🪙 '+w.coins+' coins · level '+w.level));
+  wrap.append(node('h3',w.coins+' coins · level '+w.level));
+  if(w.streak){const st=w.streak,ms=Object.entries(st.milestones||{}).map(([d,c])=>d+' days: +'+c).join(', ');wrap.append(node('p','Play streak: '+st.streak+' day'+(st.streak===1?'':'s')+(st.playedToday?' (played today)':st.streak?' (play a game today to keep it)':'')+' · best '+st.best+'. Streak bonuses: '+ms+'.','streakLine'));}
   wrap.append(node('p','Earn coins: 1 per message ('+(t.message||0)+'/'+w.caps.message.cap+' today) · 2 per game played ('+(t.play||0)+'/'+w.caps.play.cap+') · 20 for the daily challenge · 5 for visiting each day · 25 × your level when you level up · 100 for winning a weekly tournament.','hint'));
   const names={color:'Name colours',frame:'Avatar frames',effect:'Profile banner effects',badge:'Chat badges'};
   for(const kind of Object.keys(names)){
@@ -13803,8 +13834,9 @@ async function showShop(){
 async function collectCoins(){
   if(!token)return;
   let q=[];try{q=JSON.parse(localStorage.getItem('goop-earn-pending')||'[]');localStorage.removeItem('goop-earn-pending');}catch{}
-  let got=0;for(const kind of q){try{got+=(await api('claim',{kind})).got||0;}catch{}}
-  if(got)feedback('🪙 +'+got+' Goop coins');
+  let got=0,streak=null;for(const kind of q){try{const r=await api('claim',{kind});got+=r.got||0;if(r.streak?.bonus)streak=r.streak;}catch{}}
+  if(got)feedback('+'+got+' Goop coins');
+  if(streak)feedback(streak.streak+'-day play streak! +'+streak.bonus+' bonus coins');
 }
 window.addEventListener('goop-earn',()=>void collectCoins(),{signal});
 {
@@ -14746,12 +14778,26 @@ css.textContent=base+'.duel{display:grid;justify-items:center;gap:10px}.duel .ro
  +'.topcard{transform:scale(1.25);margin:12px}.answers{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(620px,100%)}.answers button{padding:14px;font-size:1rem}.answers .right{background:#16a34a;color:#fff}.answers .wrong{background:#dc2626;color:#fff}'
  +'.ptable{border-collapse:collapse}.ptable td{padding:2px 10px}.race{width:min(680px,100%);display:grid;gap:6px}.race .bar{height:10px;background:rgba(127,127,127,.3);border-radius:5px;overflow:hidden}.race .bar span{display:block;height:100%;background:#22c55e}'
  +'.passage{font:1.15rem/1.6 ui-monospace,monospace;background:rgba(127,127,127,.15);padding:12px;border-radius:8px;width:min(680px,100%)}.passage .ok{color:#22c55e}.passage .bad{background:#dc2626;color:#fff}.raceInput{width:min(680px,100%);font:1.1rem ui-monospace,monospace;padding:10px}'
+ +'.mancala{display:flex;gap:8px;align-items:stretch;background:#7c4a1e;padding:10px;border-radius:40px;max-width:100%;overflow-x:auto}.mancala .pits{display:grid;gap:8px}.mancala .row6{display:flex;gap:6px}'
+ +'.mancala .pit{width:min(12vw,56px);height:min(12vw,56px);border-radius:50%;background:#4a2a0c;color:#fde68a;font-size:1.1rem;font-weight:800;border:0;padding:0}.mancala .pit:not(:disabled):hover{background:#5d3812;outline:2px solid #fde68a}.mancala .pit.last{outline:3px solid #86efac}'
+ +'.mancala .store{width:min(13vw,62px);border-radius:30px;background:#4a2a0c;color:#fde68a;display:grid;place-content:center;text-align:center}.mancala .store b{font-size:1.4rem}.mancala .store small{font-size:.7rem;max-width:58px;overflow:hidden;text-overflow:ellipsis}'
+ +'.dotsBoard{display:grid;width:min(100%,440px);user-select:none}.dotsBoard .dot{width:10px;height:10px;border-radius:50%;background:currentColor}.dotsBoard .hl,.dotsBoard .vl{padding:0;border:0;border-radius:3px;background:rgba(127,127,127,.18);min-height:10px;min-width:10px}'
+ +'.dotsBoard .hl{height:10px}.dotsBoard .vl{width:10px;aspect-ratio:auto}.dotsBoard .hl:not(:disabled):hover,.dotsBoard .vl:not(:disabled):hover{background:rgba(127,127,127,.55)}.dotsBoard .on.p0{background:#22c55e}.dotsBoard .on.p1{background:#f472b6}.dotsBoard .last{box-shadow:0 0 0 2px #fde68a}'
+ +'.dotsBoard .box{aspect-ratio:1;display:grid;place-items:center;font-weight:800}.dotsBoard .box.p0{background:rgba(34,197,94,.3)}.dotsBoard .box.p1{background:rgba(244,114,182,.3)}'
+ +'.drawGame{display:grid;gap:8px;width:min(100%,820px)}.drawCanvas{width:100%;aspect-ratio:4/3;background:#fff;border-radius:10px;touch-action:none;cursor:crosshair;border:2px solid rgba(127,127,127,.4)}'
+ +'.drawTools .swatch{width:30px;height:30px;border-radius:50%;padding:0;border:2px solid rgba(127,127,127,.5)}.drawTools .swatch[aria-pressed=true]{outline:3px solid #86efac}.drawSide{display:grid;gap:6px}'
+ +'.drawChat{max-height:180px;overflow-y:auto;background:rgba(127,127,127,.12);border-radius:8px;padding:6px 10px}.drawChat p{margin:3px 0}.drawChat .good{color:#22c55e;font-weight:700}'
+ +'.mafia{width:min(100%,760px)}.mafiaRole{padding:8px 12px;border-radius:8px;background:rgba(127,127,127,.15);font-weight:700}.mafiaRole.mafia{background:rgba(220,38,38,.25)}.mafiaRole.doctor{background:rgba(37,99,235,.25)}'
+ +'.mafiaPeople{display:flex;flex-wrap:wrap;gap:8px}.mafiaCard{display:grid;gap:4px;padding:8px 10px;border-radius:10px;border:1px solid rgba(127,127,127,.35);min-width:110px}.mafiaCard.out{opacity:.45;text-decoration:line-through}.mafiaCard.maf{border-color:#dc2626}'
+ +'.mafiaLog{max-height:150px;overflow-y:auto;font-size:.92rem}.mafiaLog p{margin:3px 0}'
  +'.dcode{font-size:2rem;letter-spacing:.2em;font-weight:800}@media (max-width:420px){.dboard.c4 button{width:38px;height:38px}.dboard.ttt button{width:72px;height:72px}}';
 document.head.append(css);
-const GAMES={ttt:['Tic-Tac-Toe','❌⭕','2 players'],c4:['Connect 4','🟡🔴','2 players'],chess:['Chess','♟️','2 players'],checkers:['Checkers','🔴⚫','2 players'],
-  ships:['Battleship','🚢','2 players'],cards:['Goop Cards','🃏','2–4 players · match colours and symbols'],trivia:['Trivia night','❓','2–8 players · 10 questions'],typing:['Typing race','⌨️','2–8 players']};
+const GAMES={ttt:['Tic-Tac-Toe','','2 players'],c4:['Connect 4','','2 players'],chess:['Chess','','2 players'],checkers:['Checkers','','2 players'],
+  ships:['Battleship','','2 players'],mancala:['Mancala','','2 players · sow and capture stones'],dots:['Dots and Boxes','','2 players · close the most boxes'],
+  cards:['Goop Cards','','2–4 players · match colours and symbols'],trivia:['Trivia night','','2–8 players · 10 questions'],typing:['Typing race','','2–8 players'],
+  draw:['Draw and guess','','2–8 players · one draws, the others guess'],mafia:['Mafia','','4–10 players · find the hidden mafia']};
 // Tiles in Built-in games that open a game directly.
-window.goopDuelTiles={'Online chess':'chess','Online checkers':'checkers','Battleship':'ships','Goop Cards':'cards','Trivia night':'trivia','Typing race':'typing'};
+window.goopDuelTiles={'Online chess':'chess','Online checkers':'checkers','Battleship':'ships','Goop Cards':'cards','Trivia night':'trivia','Typing race':'typing','Mancala':'mancala','Dots and Boxes':'dots','Draw and guess':'draw','Mafia':'mafia'};
 window.goopPrograms['game-duel']=function(root,signal){
   const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e;};
   const button=(l,f,c)=>{const b=el('button',l,c);b.type='button';b.onclick=f;return b;};
@@ -14775,7 +14821,7 @@ window.goopPrograms['game-duel']=function(root,signal){
       try{const d=await call('/'+id+'/join',{name:name.value.trim()});me={id,key:d.key,seat:d.seat};state=d;play();}catch(e){info.textContent=e.message;}};
     const nameRow=el('div',null,'row');nameRow.append(el('span','Your name'),name);
     const grid=el('div',null,'dgames');
-    for(const [id,[label,icon,players]] of Object.entries(GAMES)){const b=button('',create(id));b.append(icon+' '+label,el('small',players));if(id===preset)b.classList.add('primary');grid.append(b);}
+    for(const [id,[label,icon,players]] of Object.entries(GAMES)){const b=button('',create(id));b.append(label,el('small',players));if(id===preset)b.classList.add('primary');grid.append(b);}
     const joinRow=el('div',null,'row');joinRow.append(code,button('Join',join));
     box.replaceChildren(el('h2','Play a friend'),el('p','Pick a game and send your friends the code, or join theirs.'),nameRow,grid,joinRow,info);
     const hash=location.hash.match(/^#duel\/([A-F0-9]{6})$/i);if(hash){code.value=hash[1].toUpperCase();}
@@ -14783,8 +14829,10 @@ window.goopPrograms['game-duel']=function(root,signal){
   }
   function play(){
     clearInterval(timer);draw();
-    const fast=['trivia','typing'].includes(state.game);
-    timer=setInterval(async()=>{if(root.hidden||!me)return;try{const d=await call('/'+me.id+'?key='+me.key);
+    const fast=['trivia','typing','draw','mafia'].includes(state.game);
+    clearInterval(timer);timer=setInterval(async()=>{if(root.hidden||!me)return;try{const d=await call('/'+me.id+'?key='+me.key);
+      // Draw and guess and Mafia update in place within a round, so a drawing or a half-typed message is not lost.
+      if(d.game===state.game&&(d.game==='draw'||d.game==='mafia')&&state.started&&d.started&&d.phase===state.phase&&d.winner===state.winner&&(d.round??d.day)===(state.round??state.day)){state=d;live();return;}
       // The typing race only rebuilds the screen when the race starts, ends or restarts, so the typing box keeps its text.
       if(d.game==='typing'&&state.started&&d.started&&d.text===state.text&&d.winner===state.winner){state=d;live();}
       else if(d.seq!==state.seq||d.game==='trivia'){state=d;draw();}}catch(e){clearInterval(timer);lobby(e.message);}},fast?500:1000);
@@ -14793,8 +14841,9 @@ window.goopPrograms['game-duel']=function(root,signal){
   function status(){
     const s=state,n=names();
     if(!s.started)return s.max===2?'Waiting for your friend to join…':(s.players.length+' of up to '+s.max+' players here. '+(me.seat===0?'Press Start when everyone has joined.':'Waiting for '+n[0]+' to start.'));
+    if(s.game==='mafia'&&s.won)return s.won==='town'?'The town wins!':'The mafia win!';
     if(s.winner===-1)return 'Draw!';
-    if(s.winner!==null)return s.winner===me.seat?'You win! 🎉':n[s.winner]+' wins';
+    if(s.winner!==null)return s.winner===me.seat?'You win!':n[s.winner]+' wins';
     if(s.turn===null)return '';
     return s.turn===me.seat?'Your turn':n[s.turn]+'’s turn';
   }
@@ -14806,11 +14855,20 @@ window.goopPrograms['game-duel']=function(root,signal){
     if(!s.started&&s.max>2&&me.seat===0)actions.append(button('Start',async()=>{try{state=await call('/'+me.id+'/start',{key:me.key});draw();}catch(e){info.textContent=e.message;}},'primary'));
     if(s.started&&s.winner!==null)actions.append(button('Play again',async()=>{try{state=await call('/'+me.id+'/rematch',{key:me.key});fleet=null;draw();}catch(e){info.textContent=e.message;}}));
     if(s.started&&s.winner===null&&s.max===2&&['chess','checkers','ships'].includes(s.game))actions.append(button('Resign',()=>{if(confirm('Give up this round?'))void send({resign:true});}));
+    if(me.seat===0&&(!s.started||s.winner!==null)){
+      const sel=el('select');for(const [id,[l]] of Object.entries(GAMES))sel.add(new Option(l,id,false,id===s.game));
+      const swap=async data=>{try{state=await call('/'+me.id+'/switch',{key:me.key,...data});fleet=null;pick=null;draw();if(data.random)info.textContent='The roulette picked '+GAMES[state.game][0]+'!';}catch(e){info.textContent=e.message;}};
+      sel.onchange=()=>void swap({game:sel.value});sel.title='Change the game for everyone in this room';
+      const roll=button('Game roulette',()=>void swap({random:true}));roll.title='Pick a random game that fits everyone here';
+      actions.append(sel,roll);
+    }
     actions.append(button('Leave',()=>lobby()));
     const head=el('p',s.players.map((p,i)=>(p||'…')+' '+(s.score[i]||0)).join('  ·  '));
     const body=s.started?(RENDER[s.game]||(()=>el('p')))(s):el('ol',null,'leaderList');
     if(!s.started)for(const p of s.players)if(p)body.append(el('li',p));
+    const keep=document.activeElement?.dataset?.keep&&box.contains(document.activeElement)?document.activeElement.dataset.keep:null;
     box.replaceChildren(el('h2',label),head,code,info,body,actions);
+    if(keep)box.querySelector('[data-keep="'+keep+'"]')?.focus();
     if(s.winner===me.seat&&s.players.filter(Boolean).length>1&&!draw.counted?.[s.seq]){draw.counted={[s.seq]:1};window.goopScore?.('duel-wins',(Number(localStorage.getItem('goop-best:duel-wins')||0))+1);}
   }
   // ---- Tic-Tac-Toe and Connect 4 ----
@@ -14862,12 +14920,12 @@ window.goopPrograms['game-duel']=function(root,signal){
         fleet||=randomFleet();
         const cells=new Set(fleet.flatMap(f=>Array.from({length:f.len},(_,k)=>(f.y+(f.down?k:0))*10+f.x+(f.down?0:k))));
         const col=el('div');col.append(el('p','Your fleet'),sea((b,i)=>{if(cells.has(i))b.classList.add('ship');}));
-        const r=el('div',null,'row');r.append(button('🔀 Shuffle ships',()=>{fleet=randomFleet();draw();}),button('Ready',()=>void send({ships:fleet}),'primary'));col.append(r);
+        const r=el('div',null,'row');r.append(button('Shuffle ships',()=>{fleet=randomFleet();draw();}),button('Ready',()=>void send({ships:fleet}),'primary'));col.append(r);
         wrap.append(col);return wrap;
       }
       const mine=new Set(s.mine.ships.flat()),sunk=new Set(s.theirs.sunk.flat());
-      const enemy=el('div');enemy.append(el('p','Their waters — tap to fire'),sea((b,i)=>{const v=s.theirs.shots[i];if(sunk.has(i))b.classList.add('sunk');else if(v===2)b.classList.add('hit');else if(v===1)b.classList.add('miss');if(v)b.textContent=v===2?'💥':'·';},s.turn===me.seat&&s.winner===null?i=>void send({shot:i}):null));
-      const own=el('div');own.append(el('p','Your fleet'),sea((b,i)=>{const v=s.mine.shots[i];if(mine.has(i))b.classList.add('ship');if(v===2)b.classList.add('hit');else if(v===1)b.classList.add('miss');if(v)b.textContent=v===2?'💥':'·';}));
+      const enemy=el('div');enemy.append(el('p','Their waters — tap to fire'),sea((b,i)=>{const v=s.theirs.shots[i];if(sunk.has(i))b.classList.add('sunk');else if(v===2)b.classList.add('hit');else if(v===1)b.classList.add('miss');if(v)b.textContent=v===2?'X':'·';},s.turn===me.seat&&s.winner===null?i=>void send({shot:i}):null));
+      const own=el('div');own.append(el('p','Your fleet'),sea((b,i)=>{const v=s.mine.shots[i];if(mine.has(i))b.classList.add('ship');if(v===2)b.classList.add('hit');else if(v===1)b.classList.add('miss');if(v)b.textContent=v===2?'X':'·';}));
       if(s.lastShot)info.append(' · Last shot: '+(s.lastShot.hit?'hit!':'miss'));
       wrap.append(enemy,own);return wrap;
     },
@@ -14916,11 +14974,102 @@ window.goopPrograms['game-duel']=function(root,signal){
       paint();RENDER.typingLive();return wrap;
     },
   };
+  // ---- Mancala: your pits along the bottom, your store on the right ----
+  RENDER.mancala=s=>{
+    const mine=me.seat===1?7:0,theirs=7-mine,my=s.turn===me.seat&&s.winner===null;
+    const wrap=el('div',null,'duel');const b=el('div',null,'mancala');
+    const pit=(i,click)=>{const x=button(String(s.pits[i]),click?()=>void send({pit:i}):null,'pit');x.disabled=!click||!s.pits[i];if(s.last?.to===i)x.classList.add('last');x.title=s.pits[i]+' stones';return x;};
+    const store=(i,who)=>{const x=el('div',null,'store');x.append(el('b',String(s.pits[i])),el('small',who));return x;};
+    const top=el('div',null,'row6'),bot=el('div',null,'row6');
+    for(let k=5;k>=0;k--)top.append(pit(theirs+k,false));for(let k=0;k<6;k++)bot.append(pit(mine+k,my));
+    const mid=el('div',null,'pits');mid.append(top,bot);
+    b.append(store(theirs+6,s.players[1-me.seat]||''),mid,store(mine+6,'You'));
+    wrap.append(el('p','Tap one of your pits (bottom row) to sow its stones to the right. Land in your store to go again; land in an empty pit of yours to capture the stones across.','hint'),b);return wrap;
+  };
+  // ---- Dots and Boxes ----
+  RENDER.dots=s=>{
+    const n=s.size,g=el('div',null,'dotsBoard'),my=s.turn===me.seat&&s.winner===null;
+    g.style.gridTemplateColumns=Array.from({length:2*n+1},(_,i)=>i%2?'minmax(26px,48px)':'10px').join(' ');
+    for(let r=0;r<=2*n;r++)for(let c=0;c<=2*n;c++){
+      let x;
+      if(r%2===0&&c%2===0)x=el('span',null,'dot');
+      else if(r%2===0){const l=(r/2)*n+(c-1)/2;x=button('',my&&s.lines[l]<0?()=>void send({line:l}):null,'hl');}
+      else if(c%2===0){const l=30+((r-1)/2)*(n+1)+c/2;x=button('',my&&s.lines[l]<0?()=>void send({line:l}):null,'vl');}
+      else{const bx=((r-1)/2)*n+(c-1)/2,o=s.boxes[bx];x=el('span',o>=0?(s.players[o]||'?').slice(0,1).toUpperCase():'','box'+(o>=0?' p'+o:''));}
+      if(x.tagName==='BUTTON'){const l=r%2===0?(r/2)*n+(c-1)/2:30+((r-1)/2)*(n+1)+c/2;if(s.lines[l]>=0){x.classList.add('on','p'+s.lines[l]);x.disabled=true;}else if(!my)x.disabled=true;if(s.last===l)x.classList.add('last');x.setAttribute('aria-label','Line '+l);}
+      g.append(x);
+    }
+    const counts=s.players.map((p,i)=>p+': '+s.boxes.filter(b=>b===i).length).join(' · ');
+    const wrap=el('div',null,'duel');wrap.append(el('p','Boxes: '+counts+'. Close a box to go again.','hint'),g);return wrap;
+  };
+  // ---- Draw and guess ----
+  const PEN=['#111111','#e11d48','#f59e0b','#16a34a','#2563eb','#7c3aed','#a16207','#ffffff'];let pen={c:'#111111',w:4},cur=null;
+  RENDER.draw=s=>{
+    const wrap=el('div',null,'duel drawGame');const drawing=s.drawer===me.seat&&s.phase==='draw';
+    const head=el('p');const cv=el('canvas',null,'drawCanvas');cv.width=800;cv.height=600;
+    const side=el('div',null,'drawSide');const log=el('div',null,'drawChat');const pts=el('table',null,'ptable');
+    const paint=()=>{const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,800,600);x.lineCap='round';x.lineJoin='round';
+      for(const st of [...state.strokes,...(cur?[cur]:[])]){x.strokeStyle=st.c;x.lineWidth=st.w*2;x.beginPath();st.p.forEach(([px,py],i)=>{i?x.lineTo(px*800,py*600):x.moveTo(px*800,py*600);});if(st.p.length===1)x.lineTo(st.p[0][0]*800+.1,st.p[0][1]*600);x.stroke();}};
+    if(drawing){
+      const at=e=>{const r=cv.getBoundingClientRect();return [Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))];};
+      cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);cur={c:pen.c,w:pen.w,p:[at(e)]};paint();};
+      cv.onpointermove=e=>{if(!cur)return;cur.p.push(at(e));if(cur.p.length>=380){const done=cur;cur={c:done.c,w:done.w,p:[done.p.at(-1)]};state.strokes.push(done);void call('/'+me.id+'/move',{key:me.key,stroke:done.p,color:done.c,width:done.w}).catch(()=>{});}paint();};
+      cv.onpointerup=cv.onpointercancel=()=>{if(!cur)return;const done=cur;cur=null;state.strokes.push(done);paint();void call('/'+me.id+'/move',{key:me.key,stroke:done.p,color:done.c,width:done.w}).catch(e=>{info.textContent=e.message;});};
+      const tools=el('div',null,'row drawTools');
+      for(const c of PEN){const b=button('',()=>{pen.c=c;for(const x of tools.querySelectorAll('.swatch'))x.setAttribute('aria-pressed',String(x===b));},'swatch');b.style.background=c;b.setAttribute('aria-label','Colour '+c);b.setAttribute('aria-pressed',String(pen.c===c));tools.append(b);}
+      for(const [w,l] of [[3,'Thin'],[7,'Medium'],[14,'Thick']])tools.append(button(l,()=>{pen.w=w;}));
+      tools.append(button('Clear',()=>{state.strokes=[];paint();void send({clear:true});}));
+      wrap.append(head,cv,tools);
+    }else{
+      const form=el('form',null,'row');const input=el('input');input.placeholder=s.drawer===me.seat?'':'Type your guess';input.maxLength=60;input.dataset.keep='guess';input.setAttribute('autocomplete','off');
+      const go=el('button','Guess');go.type='submit';form.append(input,go);
+      form.onsubmit=async e=>{e.preventDefault();const g=input.value.trim();if(!g)return;input.value='';try{state=await call('/'+me.id+'/move',{key:me.key,guess:g});live();}catch(err){info.textContent=err.message;}input.focus();};
+      wrap.append(head,cv,form);
+      RENDER.drawInput=input;
+    }
+    side.append(pts,log);wrap.append(side);
+    RENDER.drawLive=()=>{
+      const st=state,dn=st.players[st.drawer];const secs=Math.ceil(st.left/1000);
+      head.textContent=st.phase==='done'?'Game over':st.phase==='reveal'?'The word was: '+st.reveal:st.drawer===me.seat?'Draw this: '+st.word+' · '+secs+'s':(st.word?'You got it: '+st.word:'Guess what '+dn+' is drawing: '+st.hint.split('').join(' '))+' · '+secs+'s';
+      head.prepend(el('b','Round '+st.round+' of '+st.rounds+' · '));
+      const f=wrap.querySelector('form input');if(f)f.disabled=st.phase!=='draw'||!!st.word||st.drawer===me.seat;
+      pts.replaceChildren(...st.points.map((p,i)=>[p,i]).sort((a,b)=>b[0]-a[0]).map(([p,i])=>{const tr=el('tr');tr.append(el('td',st.players[i]+(i===st.drawer?' (drawing)':st.guessed.includes(i)?' (got it)':'')),el('td',String(p)));return tr;}));
+      const atEnd=log.scrollTop+log.clientHeight>=log.scrollHeight-10;
+      log.replaceChildren(...st.chat.map(m=>{const p=el('p',null,m.good?'good':'');if(m.good)p.textContent=m.text;else p.append(el('b',m.name+': '),m.text);return p;}));if(atEnd)log.scrollTop=log.scrollHeight;
+      paint();
+    };
+    RENDER.drawLive();return wrap;
+  };
+  // ---- Mafia ----
+  RENDER.mafia=s=>{
+    const wrap=el('div',null,'duel mafia');const head=el('p');const who=el('div',null,'mafiaPeople');const logBox=el('div',null,'mafiaLog');const chat=el('div',null,'drawChat');
+    const roleText={mafia:'You are MAFIA. At night, agree with your partners on someone to take out.',doctor:'You are the DOCTOR. Each night, pick one person to protect.',town:'You are TOWN. Find the mafia and vote them out by day.'}[s.role]||'You are watching.';
+    const form=el('form',null,'row');const input=el('input');input.maxLength=200;input.dataset.keep='mafia';input.setAttribute('autocomplete','off');const go=el('button','Send');go.type='submit';form.append(input,go);
+    form.onsubmit=async e=>{e.preventDefault();const t=input.value.trim();if(!t)return;input.value='';try{state=await call('/'+me.id+'/move',{key:me.key,say:t});live();}catch(err){info.textContent=err.message;}input.focus();};
+    wrap.append(el('p',roleText,'mafiaRole '+(s.role||'')),head,who,el('h3','What happened'),logBox,el('h3','Talk'),chat,form);
+    RENDER.mafiaLive=()=>{
+      const st=state,meAlive=st.alive[me.seat],secs=Math.ceil(st.left/1000);
+      head.textContent=st.phase==='done'?(st.won==='town'?'The town wins!':'The mafia win!'):st.phase==='night'?'Night '+st.day+' · '+secs+'s · '+(st.role==='mafia'?'Pick a target.':st.role==='doctor'?'Pick someone to protect.':'Everyone is asleep.'):'Day '+st.day+' · '+secs+'s · Talk, then vote someone out (or skip).';
+      const canPick=meAlive&&st.phase!=='done'&&(st.phase==='day'||st.role==='mafia'||st.role==='doctor');
+      const tally={};for(const t of Object.values(st.votes||{}))tally[t]=(tally[t]||0)+1;
+      who.replaceChildren(...st.players.map((p,i)=>{
+        const card=el('div',null,'mafiaCard'+(st.alive[i]?'':' out')+(st.mafia.includes(i)?' maf':''));
+        card.append(el('b',p+(i===me.seat?' (you)':'')),el('small',!st.alive[i]?'out':st.roles?st.roles[i]:st.mafia.includes(i)?'mafia':tally[i]?tally[i]+' vote'+(tally[i]>1?'s':''):''));
+        if(canPick&&st.alive[i]&&!(st.phase==='night'&&st.role==='mafia'&&st.mafia.includes(i))){const b=button(st.phase==='day'?'Vote':st.role==='doctor'?'Protect':'Target',()=>void send({target:i}));if(st.myPick===i)b.classList.add('primary');card.append(b);}
+        return card;}));
+      if(canPick&&st.phase==='day'){const sk=button('Skip vote',()=>void send({target:-1}));if(st.myPick===-1)sk.classList.add('primary');who.append(sk);}
+      logBox.replaceChildren(...st.log.map(t=>el('p',t)));
+      const msgs=st.phase==='night'&&st.role==='mafia'?st.mchat:st.chat;const atEnd=chat.scrollTop+chat.clientHeight>=chat.scrollHeight-10;
+      chat.replaceChildren(...(msgs.length?msgs.map(m=>{const p=el('p');p.append(el('b',m.name+': '),m.text);return p;}):[el('p',st.phase==='night'?(st.role==='mafia'?'Only the mafia can see this chat at night.':'Quiet… everyone is asleep.'):'No messages yet.','hint')]));if(atEnd)chat.scrollTop=chat.scrollHeight;
+      input.disabled=!meAlive||st.phase==='done'||(st.phase==='night'&&st.role!=='mafia');input.placeholder=input.disabled?'':'Say something';
+    };
+    RENDER.mafiaLive();return wrap;
+  };
   // Live updates that must not rebuild the screen (the typing box keeps focus).
-  function live(){if(state.game==='typing'&&RENDER.typingLive)RENDER.typingLive();}
+  function live(){if(state.game==='typing'&&RENDER.typingLive)RENDER.typingLive();else if(state.game==='draw'&&RENDER.drawLive)RENDER.drawLive();else if(state.game==='mafia'&&RENDER.mafiaLive)RENDER.mafiaLive();}
   function pickColor(i){
     info.replaceChildren('Pick a colour: ');
-    for(const [c,n] of [['r','🟥'],['y','🟨'],['g','🟩'],['b','🟦']])info.append(button(n,()=>void send({card:i,color:c})));
+    for(const [c,n] of [['r','Red'],['y','Yellow'],['g','Green'],['b','Blue']])info.append(button(n,()=>void send({card:i,color:c}),'card '+c));
   }
   function randomFleet(){
     for(;;){
