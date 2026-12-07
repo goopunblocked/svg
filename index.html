@@ -12025,6 +12025,8 @@ function showTour(force=false){
     +'.lyrics{max-height:260px;overflow-y:auto;line-height:1.5;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,.25)}.lyricLine{margin:2px 0;opacity:.7}.lyricLine.now{opacity:1;font-weight:700;color:#86efac}'
     +'#goopSpeedrun{position:fixed;top:12px;right:12px;z-index:2147483000;background:rgba(10,20,14,.92);color:#fff;border:1px solid rgba(134,239,172,.5);border-radius:12px;padding:8px 12px;display:grid;gap:2px;min-width:170px;font-variant-numeric:tabular-nums;box-shadow:0 6px 20px rgba(0,0,0,.4)}'
     +'#goopSpeedrun strong{font-size:1.7rem}#goopSpeedrun div{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}#goopSpeedrun .btn{padding:2px 8px;font-size:.8rem}.gotwNote{font-weight:700;color:#86efac}'
+    +'.qotdQ{font-size:1.15rem;font-weight:700}.qotdList{display:grid;gap:4px;margin-top:10px;max-height:50vh;overflow-y:auto}.qotdAnswer{margin:0;padding:6px 10px;border-radius:8px;background:rgba(127,127,127,.12)}'
+    +'.goopHuntCoin{position:fixed;z-index:2147482000;width:40px;height:40px;border:0;padding:0;background:none;cursor:pointer;animation:goopHunt 1.6s ease-in-out infinite}@keyframes goopHunt{50%{transform:translateY(-6px) rotate(12deg)}}'
     +'.playlistSong{margin:4px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.playlistSong .btn{padding:2px 8px}'
     +'.manga-reader[data-mode=single] img,.manga-reader[data-mode=rtl] img{cursor:pointer;max-height:88vh;object-fit:contain}';
   document.head.append(style);
@@ -12188,6 +12190,7 @@ Object.assign(window,{goopOpenReviews:openReviews,goopJoinListening:joinListenin
   +'.fx-sparkle,.fx-snow{position:relative;overflow:hidden}'
   +'.fx-sparkle::after,.fx-snow::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(2px 2px at 20% 30%,#fff,transparent),radial-gradient(2px 2px at 70% 60%,#fff,transparent),radial-gradient(1.5px 1.5px at 40% 80%,#fff,transparent),radial-gradient(1.5px 1.5px at 85% 20%,#fff,transparent);animation:goopTwinkle 2s ease-in-out infinite alternate}'
   +'.fx-snow::after{background-size:60px 60px;animation:goopSnow 5s linear infinite}'
+  +'.fx-lights{position:relative;overflow:hidden}.fx-lights::after{content:"";position:absolute;left:0;right:0;top:6px;height:12px;pointer-events:none;background:radial-gradient(circle,#ef4444 4px,transparent 5px) 0 0/48px 12px,radial-gradient(circle,#22c55e 4px,transparent 5px) 16px 0/48px 12px,radial-gradient(circle,#facc15 4px,transparent 5px) 32px 0/48px 12px;animation:goopLights 1.2s steps(2) infinite}@keyframes goopLights{50%{filter:brightness(.55)}}'
   +'@keyframes goopTwinkle{from{opacity:.3}to{opacity:1}}@keyframes goopSnow{from{background-position:0 0}to{background-position:10px 60px}}'
   +'.shopGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.shopItem{border:1px solid rgba(127,127,127,.35);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:4px}.shopItem.on{border-color:#4ade80}'
   +'.cosBadge{margin-left:4px}';
@@ -12229,7 +12232,9 @@ window.goopRenderProfile=function(p,{bannerSrc,avatarSrc}={}){
     const bar=el('div',null,'pxp'),fill=el('span');const next=5*p.level**2,prev=5*(p.level-1)**2;fill.style.width=Math.min(100,Math.round(100*(p.xp-prev)/Math.max(1,next-prev)))+'%';bar.append(fill);lv.append(bar);section('Level',lv);}
   if(p.roles?.length){const r=el('div',null,'pchips');for(const x of p.roles)r.append(el('span',x,'pchip'));section('Roles',r);}
   if(p.badges?.length){const r=el('div',null,'pchips');for(const x of p.badges)r.append(el('span',x,'pchip'));section('Badges',r);}
-  if(p.favGames?.length){const r=el('div',null,'pchips');for(const g of p.favGames){const b=el('button',g.name,'pchip pgame');b.type='button';b.onclick=()=>window.goopOpenInvite?.(g);r.append(b);}section('Favorite games',r);}
+  if(p.favGames?.length){const r=el('div',null,'pchips');for(const g of p.favGames.slice(0,3)){const b=el('button',g.name,'pchip pgame');b.type='button';b.onclick=()=>window.goopOpenInvite?.(g);r.append(b);}section('Top games',r);}
+  if(p.showcase?.team)section('Favourite team',p.showcase.team);
+  if(p.showcase?.song?.title)section('Song',p.showcase.song.title+(p.showcase.song.artist?' by '+p.showcase.song.artist:''));
   const cos=p.cosmetic||{};
   if(cos.frame)av.style.boxShadow='0 0 0 4px '+cos.frame;
   if(cos.effect)banner.classList.add('fx-'+cos.effect);
@@ -12283,9 +12288,26 @@ async function findGame(g){
   for(const k of keys){try{const list=k==='offline'?standaloneGames:await catalog(k);const hit=list.find(x=>x.name.toLowerCase()===want);if(hit)return {source:k,name:hit.name};}catch{}}
   return null;
 }
+async function openQotd(){
+  const body=openDialog('Question of the day');const p=(t,c)=>{const x=document.createElement('p');x.textContent=t;if(c)x.className=c;return x;};
+  if(!window.goopChatSignedIn?.()){
+    let info={};try{info=await (await fetch(playsBase()+'/api/chat/public-info')).json();}catch{}
+    body.append(p(info.qotd?.question||''),...(info.qotd?.sample||[]).map(s=>p(s.label+': '+s.text,'qotdAnswer')),p('Sign in to Goop Chat to answer and see everyone’s answers.','muted'),btn('Open Goop Chat',()=>{$('playerDialog').close();document.querySelector('#goopNav [data-goop-section="chat"]')?.click();}));return;
+  }
+  let r;try{r=await window.goopChatApi('qotd');}catch(e){body.append(p('Could not load: '+e.message));return;}
+  const input=document.createElement('textarea');input.className='field';input.rows=2;input.maxLength=200;input.value=r.mine||'';input.placeholder='Your answer';
+  const list=document.createElement('div');list.className='qotdList';
+  const draw=()=>list.replaceChildren(...(r.answers.length?r.answers.map(a=>{const x=p('','qotdAnswer');const b=document.createElement('b');b.textContent=a.label+': ';x.append(b,a.text);return x;}):[p('No answers yet. Be the first!','muted')]));draw();
+  body.append(p(r.question,'qotdQ'),input,btn(r.mine?'Change my answer':'Answer',async()=>{const t=input.value.trim();if(!t)throw Error('Type an answer first.');await window.goopChatApi('qotd',{text:t});r=await window.goopChatApi('qotd');draw();toast('Answer posted');}),list);
+}
 async function drawCommunity(){
   if(!playsBase())return;
   let info;try{info=await (await fetch(playsBase()+'/api/chat/public-info',{signal:AbortSignal.timeout(20000)})).json();}catch{return;}
+  if(info.qotd?.question){
+    const q=homeSection('homeQotd','Question of the day','dailyChallenge');const shelf=q.querySelector('.shelf');
+    const sub=info.qotd.count?info.qotd.count+' answer'+(info.qotd.count===1?'':'s')+(info.qotd.sample?.[0]?' · '+info.qotd.sample[0].label+': '+info.qotd.sample[0].text:''):'Be the first to answer';
+    shelf.replaceChildren(chip(info.qotd.question,sub,()=>void openQotd()));q.hidden=false;
+  }
   const ev=homeSection('homeEvents','Upcoming events','gameOfDay');
   const events=(info.events||[]).filter(e=>e.starts>Date.now()-3*3600000);
   ev.querySelector('.shelf').replaceChildren(...events.map(e=>chip(e.title,new Date(e.starts).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' · '+e.going+' going',()=>{
@@ -13287,6 +13309,7 @@ function renderNav(){
   const k=JSON.stringify([home.rooms,home.dms,selection?.id,home.unread]);if(k===navKey)return;navKey=k;
   roomMenu($('textRooms'),home.rooms.filter(r=>r.kind==='text'),'# ','text');
   roomMenu($('voiceRooms'),home.rooms.filter(r=>r.kind==='voice'),'','voice');
+  {const b=button('+ New voice room',async()=>{const name=prompt('Name your voice room (it closes by itself once everyone leaves):','');if(!name||!name.trim())return;try{const r=await api('voice-rooms',{name:name.trim()});await reloadHome();feedback('Voice room “'+r.name+'” is open. Join it from Voice channels.');}catch(e){feedback(e.message);}});b.className='newVoiceRoom';$('voiceRooms').append(b);}
   roomMenu($('inbox'),home.dms,'@ ','dm');
 }
 // What the signed-in staff rank may do. Older gateways only send admin, which meant everything.
@@ -13375,6 +13398,8 @@ async function refreshMessages(){
       if(m.text&&m.uid!==user.id)row.append(button('Translate',()=>translateMessage(row,m.text)));
       row.append(button(isSaved(m.id)?'Saved ✓':'Save',()=>{toggleSaved(room,m);messageKey='';void refreshMessages();}));
       if(m.uid===user.id && !m.invite && Date.now()-m.time<5*60000)row.append(button('Edit',()=>editMessage(room,m)));
+      if(m.tips)row.append(node('span',m.tips+' coin'+(m.tips===1?'':'s')+' tipped','tipCount'));
+      if(m.uid!==user.id&&m.uid&&!String(m.uid).startsWith('discord:'))row.append(button('Tip',()=>tipMessage(m)));
       if(m.uid!==user.id){row.append(button('Report',async()=>{await api('report',{room,message:m.id});feedback('Report sent to the channel admins.');}));}
       if(m.uid===user.id || can('deleteAny')){
         // Two clicks, because a sandboxed page can't show a confirm() box.
@@ -13479,7 +13504,10 @@ function markRead(room){
     +'.message .author{cursor:pointer}.message .author:hover{text-decoration:underline}.pinMark{margin-right:4px}'
     +'.poll{border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:6px;max-width:420px}.poll button{display:block;width:100%;text-align:left;margin:4px 0;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:transparent}'
     +'.poll button .bar{position:absolute;inset:0 auto 0 0;background:rgba(134,239,172,.18);z-index:0}.poll button span{position:relative;z-index:1}.poll button.mine{border-color:var(--green)}'
-    +'.headTools{display:flex;gap:6px;margin-left:auto}.headTools button{font-size:.9rem;padding:3px 7px}.thread header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}'
+    +'.tipCount{font-size:.75rem;color:#fcd34d}.staffBox{border:1px solid rgba(239,68,68,.45);border-radius:10px;padding:8px 12px;margin:10px 0;display:grid;gap:6px}.staffBox h4{margin:4px 0}.modNote{border-bottom:1px solid rgba(127,127,127,.25);padding:4px 0}.modNote p{margin:2px 0}'
+    +'.newVoiceRoom{font-size:.8rem;opacity:.85;margin-top:4px}.advent{border:1px solid rgba(239,68,68,.4);border-radius:12px;padding:8px 12px;margin-bottom:10px}.adventGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:5px}'
+    +'.adventDoor{aspect-ratio:1;font-weight:800;background:#7f1d1d;color:#fde68a;border-radius:8px;padding:0}.adventDoor.today{background:#16a34a;color:#fff;outline:2px solid #fde68a}.adventDoor.open{background:rgba(127,127,127,.25);color:inherit;text-decoration:line-through}'
+    +'.headTools{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end;min-width:0;max-width:100%}.headTools button{font-size:.9rem;padding:3px 7px}.thread header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}'
     +'.profileCard p{margin:4px 0}.searchHit{cursor:pointer;padding:6px;border-radius:6px}.searchHit:hover{background:var(--line)}';
   document.head.append(style);
 }
@@ -13820,7 +13848,7 @@ async function showShop(){
       const box=node('div',undefined,'shopItem'+(i.equipped?' on':''));const title=node('strong',i.name);
       if(kind==='color'){if(i.value==='rainbow')title.classList.add('rainbowName');else title.style.color=i.value;}
       if(kind==='frame')title.style.textDecoration='underline 3px '+i.value;
-      box.append(title,node('small',i.level?(i.owned?'Unlocked at level '+i.level:'🔒 Reaches level '+i.level):i.owned?'Owned':i.price+' coins','hint'));
+      box.append(title,node('small',(i.limited?'Limited time · ':'')+(i.level?(i.owned?'Unlocked at level '+i.level:'Unlocks at level '+i.level):i.owned?'Owned':i.price+' coins'),'hint'));
       const act=async(path,data,msg)=>{await api(path,data);feedback(msg);messageKey='';await showShop();};
       if(i.equipped)box.append(button('Take off',()=>act('equip',{kind,item:null},'Taken off.').catch(e=>feedback(e.message))));
       else if(i.owned)box.append(button('Use',()=>act('equip',{item:i.id},i.name+' is on.').catch(e=>feedback(e.message))));
@@ -13830,6 +13858,17 @@ async function showShop(){
     wrap.append(grid);
   }
   wrap.append(node('small','Coins cannot be bought with money, and have no value outside Goop.','hint'));
+  void drawAdvent(wrap);
+}
+// ---- December advent calendar: one door a day, Dec 1 to 25 ----
+async function drawAdvent(wrap){
+  let a;try{a=await api('advent');}catch{return;}
+  if(!a.active||!wrap.isConnected)return;
+  const box=node('div',undefined,'advent');box.append(node('h4','Advent calendar'),node('p','Open a door each day until December 25. Some doors hide limited-time items.','hint'));
+  const grid=node('div',undefined,'adventGrid');
+  for(let d=1;d<=25;d++){const r=a.rewards[d],open=a.opened.includes(d);const b=button(String(d),async()=>{try{const x=await api('advent',{day:d});feedback('Door '+d+': +'+x.coins+' coins'+(x.item?' and a limited-time item!':''));await showShop();}catch(e){feedback(e.message);}});
+    b.className='adventDoor'+(open?' open':d===a.today?' today':'');b.disabled=open||d!==a.today;b.title=open?'Opened: '+r.coins+' coins'+(r.item?' + item':''):d===a.today?'Open today’s door':d<a.today?'Missed':'Opens December '+d;grid.append(b);}
+  box.append(grid);wrap.prepend(box);
 }
 async function collectCoins(){
   if(!token)return;
@@ -14001,6 +14040,44 @@ async function staffDashboard(){
 }
 
 // ---------- Discord-style profile card and editor ----------
+// ---- Coin gifts and tips ----
+function coinPicker(title,hint,send){
+  const wrap=dialog(title);wrap.append(node('p',hint,'hint'));
+  const row=node('div',undefined,'gameActions');const note=node('input');note.maxLength=120;note.placeholder='Add a note (optional)';
+  for(const n of [5,10,25,50,100])row.append(button(n+' coins',async()=>{try{const r=await send(n,note.value.trim());feedback('Sent '+n+' coins. You have '+r.coins+' left.');$('tools').close();messageKey='';void refreshMessages();}catch(e){feedback(e.message);}}));
+  wrap.append(note,row,node('small','You can send up to 1,000 coins a day. Coins have no value outside Goop.','hint'));
+}
+function tipMessage(m){coinPicker('Tip '+m.label,'Say thanks for a great message. The coins go to '+m.label+'.',(coins,note)=>api('gift',{message:m.id,coins,note}));}
+function giftCoins(p){coinPicker('Send coins to '+p.label,'The coins go straight to @'+p.handle+'’s wallet.',(coins,note)=>api('gift',{to:p.handle,coins,note}));}
+// ---- Profile showcase: favourite team and a song (favourite games are set from Games) ----
+function editShowcase(p){
+  const wrap=dialog('Edit showcase');const s=p.showcase||{};
+  const team=node('input');team.maxLength=40;team.placeholder='Favourite team';team.value=s.team||'';
+  const title=node('input');title.maxLength=80;title.placeholder='Song name';title.value=s.song?.title||'';
+  const artist=node('input');artist.maxLength=60;artist.placeholder='Artist';artist.value=s.song?.artist||'';
+  const form=node('div',undefined,'profileForm');for(const [l,i] of [['Favourite team',team],['Song',title],['Artist',artist]]){const lab=node('label',l);lab.append(i);form.append(lab);}
+  const save=button('Save showcase',async()=>{try{await api('showcase',{team:team.value.trim(),song:title.value.trim()?{title:title.value.trim(),artist:artist.value.trim()}:null});feedback('Showcase saved.');await newProfileCard(user.handle);}catch(e){feedback(e.message);}});save.classList.add('primary');
+  wrap.append(node('p','Show off your favourite team and a song on your profile. Your top games come from your favourite games.','hint'),form,save);
+}
+// ---- Staff: notes about a member and quick timeouts with a live countdown ----
+async function staffTools(wrap,p){
+  let r;try{r=await api('mod-notes/'+encodeURIComponent(p.handle));}catch{return;}
+  if(!wrap.isConnected)return;
+  const box=node('div',undefined,'staffBox');box.append(node('h4','Staff tools'));
+  const status=node('p');box.append(status);
+  let tick=0;const showTimer=until=>{clearInterval(tick);const draw=()=>{const left=until-Date.now();if(!until||left<=0){status.textContent=r.reports+' report'+(r.reports===1?'':'s')+' on file. Not timed out.';clearInterval(tick);return;}
+    const m=Math.floor(left/60000),s=Math.floor(left%60000/1000);status.textContent='Timed out: '+(m>=60?Math.floor(m/60)+'h '+m%60+'m':m+'m '+String(s).padStart(2,'0')+'s')+' left · '+r.reports+' report'+(r.reports===1?'':'s')+' on file.';};draw();tick=setInterval(()=>{if(!box.isConnected)return clearInterval(tick);draw();},1000);};
+  showTimer(r.mutedUntil);
+  const acts=node('div',undefined,'gameActions');
+  for(const [label,minutes] of [['Timeout 5 min',5],['1 hour',60],['1 day',1440]])acts.append(button(label,async()=>{try{await api('moderate-member',{target:p.id,action:'mute',minutes});feedback(p.label+' is timed out.');showTimer(Date.now()+minutes*60000);}catch(e){feedback(e.message);}}));
+  acts.append(button('End timeout',async()=>{try{await api('moderate-member',{target:p.id,action:'unmute'});showTimer(0);feedback(p.label+' can chat again.');}catch(e){feedback(e.message);}}));
+  box.append(acts,node('h4','Notes (only staff can see these)'));
+  const list=node('div',undefined,'modNotes');
+  const draw=()=>{list.replaceChildren(...(r.notes.length?r.notes.map(n=>{const row=node('div',undefined,'modNote');row.append(node('p',n.text),node('small',(n.author?'@'+n.author+' · ':'')+new Date(n.time).toLocaleString(),'hint'),button('Delete',async()=>{await api('mod-note-delete',{id:n.id});r=await api('mod-notes/'+encodeURIComponent(p.handle));draw();}));return row;}):[node('p','No notes yet.','hint')]));};draw();
+  const add=node('textarea');add.rows=2;add.maxLength=500;add.placeholder='Add a note, e.g. "Warned for spam on Dec 7"';
+  box.append(list,add,button('Add note',async()=>{const t=add.value.trim();if(!t)return;try{await api('mod-note',{target:p.handle,text:t});add.value='';r=await api('mod-notes/'+encodeURIComponent(p.handle));draw();}catch(e){feedback(e.message);}}));
+  wrap.append(box);
+}
 async function newProfileCard(key){
   const wrap=dialog('Profile');const p=await api('profile/'+encodeURIComponent(key));
   if(!$('tools').open||$('toolTitle').textContent!=='Profile')return;
@@ -14012,6 +14089,9 @@ async function newProfileCard(key){
     if(p.friend){const label={none:'Add friend',sent:'Request sent (cancel)',received:'Accept friend request',friends:'Remove friend'}[p.friend];
       row.append(button(label,async()=>{await api('friend',{handle:p.handle,op:p.friend==='received'?'accept':p.friend==='none'?'add':'remove'});await newProfileCard(key);}));}
   }
+  if(p.handle&&p.handle!==user.handle)row.append(button('Send coins',()=>giftCoins(p)));
+  if(p.handle===user.handle)row.append(button('Edit showcase',()=>editShowcase(p)));
+  if(p.handle&&p.handle!==user.handle&&can('timeout'))void staffTools(wrap,p);
   if(p.handle)void drawGuestbook(wrap,p.handle,key);
   if(p.handle)row.append(button('Copy profile link',async()=>{const base=String(window.GOOP_BACKEND_URL||location.origin).replace(/\/$/,'');await navigator.clipboard.writeText(base+'/u/'+encodeURIComponent(p.handle));feedback('Profile link copied.');}));
   wrap.append(row);
@@ -14101,7 +14181,7 @@ async function showParties(){
 }
 {
   const tools=document.querySelector('.headTools');
-  for(const [label,title,run] of [['📅','Events',()=>showEvents().catch(e=>feedback(e.message))],['🎬','Live watch parties',()=>showParties().catch(e=>feedback(e.message))]]){
+  for(const [label,title,run] of [['Events','Events',()=>showEvents().catch(e=>feedback(e.message))],['Parties','Live watch parties',()=>showParties().catch(e=>feedback(e.message))]]){
     const b=button(label,run);b.title=title;b.setAttribute('aria-label',title);tools?.insertBefore(b,tools.firstChild);
   }
 }
@@ -15428,6 +15508,28 @@ window.goopPrograms.credits=function(root){
   root.append(wrap);
 };
 })();
+/* ===== Holiday coin hunt: in December a Goop coin sometimes hides on the page. Signed-in chat members can grab up to 5 a day. ===== */
+(function(){
+  const NS='http'+'://www.w3.org/2000/svg';
+  function spawn(){
+    if(new Date().getMonth()!==11||document.hidden||!window.goopChatSignedIn?.()||document.querySelector('.goopHuntCoin'))return;
+    try{if(localStorage.getItem('goop-hunt-done')===new Date().toDateString())return;}catch{}
+    const b=document.createElement('button');b.type='button';b.className='goopHuntCoin';b.setAttribute('aria-label','A hidden Goop coin! Click to collect it');b.title='A hidden Goop coin!';
+    const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 40 40');svg.setAttribute('width','40');svg.setAttribute('height','40');
+    const c=document.createElementNS(NS,'circle');c.setAttribute('cx','20');c.setAttribute('cy','20');c.setAttribute('r','17');c.setAttribute('fill','#facc15');c.setAttribute('stroke','#a16207');c.setAttribute('stroke-width','3');
+    const t=document.createElementNS(NS,'text');t.setAttribute('x','20');t.setAttribute('y','26');t.setAttribute('text-anchor','middle');t.setAttribute('font-size','17');t.setAttribute('font-weight','800');t.setAttribute('fill','#713f12');t.textContent='G';
+    svg.append(c,t);b.append(svg);
+    b.style.left=Math.round(40+Math.random()*(innerWidth-120))+'px';b.style.top=Math.round(80+Math.random()*(innerHeight-180))+'px';
+    const gone=setTimeout(()=>b.remove(),25000);
+    b.onclick=async()=>{clearTimeout(gone);b.remove();try{const r=await window.goopChatApi('coin-hunt',{});
+      if(r.coins)window.goopSportsToast?.('You found a Goop coin!','+'+r.coins+' coins. '+(r.left?r.left+' more hidden today.':'That was the last one today.'));
+      if(!r.left){try{localStorage.setItem('goop-hunt-done',new Date().toDateString())}catch{}}}catch(e){window.goopSportsToast?.('Coin hunt',e.message);}};
+    document.body.append(b);
+  }
+  window.goopHuntSpawn=spawn;
+  setInterval(()=>{if(Math.random()<.35)spawn();},60000);
+})();
+
 (() => {
   'use strict';
   function start() {
