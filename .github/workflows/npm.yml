@@ -47,7 +47,7 @@ jobs:
         run: |
           python3 -c "import xml.etree.ElementTree as E; E.parse('index.svg')"
           mkdir -p "$RUNNER_TEMP/pkg"
-          cp index.svg index.html Goop.svg "$RUNNER_TEMP/pkg/"
+          cp index.svg index.html Goop.svg sw.js "$RUNNER_TEMP/pkg/"
           cd "$RUNNER_TEMP/pkg"
           current=$(npm view mathhomework version 2>/dev/null || echo 1.0.0)
           next=$(node -e "const [a,b,c]=process.argv[1].split('.').map(Number);console.log(a+'.'+b+'.'+(c+1))" "$current")
@@ -56,7 +56,7 @@ jobs:
             "name": "mathhomework",
             "version": "$next",
             "description": "Goop: games, movies, music, manga and chat in one page.",
-            "files": ["index.svg", "index.html", "Goop.svg"],
+            "files": ["index.svg", "index.html", "Goop.svg", "sw.js"],
             "license": "UNLICENSED"
           }
           EOF

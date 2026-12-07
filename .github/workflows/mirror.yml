@@ -38,7 +38,7 @@ jobs:
           TOKEN: ${{ secrets.MIRROR_TOKEN }}
         run: |
           git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/unicyclevryt-tech/svg.git" "$RUNNER_TEMP/target"
-          cp index.svg Goop.svg index.html manifest.webmanifest icon.svg "$RUNNER_TEMP/target/"
+          cp index.svg Goop.svg index.html manifest.webmanifest icon.svg sw.js "$RUNNER_TEMP/target/"
           cd "$RUNNER_TEMP/target"
           git add index.svg Goop.svg index.html manifest.webmanifest icon.svg
           if git diff --cached --quiet; then echo "Already up to date."; exit 0; fi

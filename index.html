@@ -10635,6 +10635,7 @@ async function goopLoadHls(){
  await new Promise((ok,fail)=>{const sc=document.createElement('script');sc.src='https:\/\/cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js';sc.onload=ok;sc.onerror=()=>fail(Error('HLS playback library could not load'));document.head.append(sc)});
 }
 async function goopPlayMovie(path){
+ try{if(goopLastMovie&&path.includes('/'+goopLastMovie.id))window.goopNowWatching={text:goopLastMovie.title,at:Date.now()};}catch{}
  try{if(goopLastMovie&&MOVIE_PATH.test(path)&&path.includes('/'+goopLastMovie.id)){const m=goopLastMovie,tv=path.match(/\/api\/stream\/tv\/\d+\/([^/]+)\/([^/]+)$/);pushProgress('movie',{key:m.type+':'+m.id,id:m.id,type:m.type,title:m.title,path,label:m.type==='tv'&&tv?'S'+decodeURIComponent(tv[1])+' E'+decodeURIComponent(tv[2]):'Movie'})}}catch{}
  const request=++goopMovieRequest;
  goopStopMovie();
@@ -10910,7 +10911,8 @@ function goopMangaPanel(){
  const bar=goopMangaNode('div',undefined,'manga-top');
  const caption=goopMangaNode('strong','Manga');caption.id='goopMangaCaption';
  const close=goopMangaNode('button','Close');close.onclick=goopCloseManga;
- bar.append(caption,close);
+ const fin=goopMangaNode('button','Mark finished');fin.id='goopMangaFinished';fin.onclick=()=>toggleMangaFinished();fin.title='Add this series to your finished shelf on Home';
+ bar.append(caption,fin,close);
  const content=goopMangaNode('div');content.id='goopMangaContent';
  wrap.append(bar,content);panel.append(wrap);document.body.append(panel);goopMangaOverlay=panel;
  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&goopMangaOverlay)goopCloseManga()});
@@ -10937,11 +10939,26 @@ function goopMangaPageRoute(type,id){
  if(!m)throw Error('Invalid MangaPill chapter ID');
  return '/pill/chapter/'+m[1]+'/'+m[2]+'/pages';
 }
+// Manga reading streak (days in a row with a chapter read) and the shelf of finished series. Kept on this device.
+function mangaReadToday(){const days=readJSON('goop-manga-days',[]),d=new Date().toDateString();if(days[0]!==d){days.unshift(d);writeJSON('goop-manga-days',days.slice(0,400));drawMangaShelf();}}
+function mangaStreak(){const days=readJSON('goop-manga-days',[]);let n=0;for(let i=0;i<days.length;i++){if(days[i]===new Date(Date.now()-(i+(days[0]===new Date().toDateString()?0:1))*86400000).toDateString())n++;else break;}return n;}
+function drawMangaShelf(){
+  const done=readJSON('goop-manga-finished',[]),streak=mangaStreak();
+  const sec=homeSection('mangaShelf','Finished manga','reading');sec.querySelector('h2').textContent='Finished manga'+(streak?' · reading streak: '+streak+' day'+(streak===1?'':'s'):'');
+  sec.querySelector('.shelf').replaceChildren(...done.slice(0,20).map(m=>chip(m.title,'Finished '+new Date(m.at).toLocaleDateString(),()=>void goopOpenManga({id:m.id,title:m.title}))));
+  sec.hidden=!done.length&&!streak;
+}
+function toggleMangaFinished(){
+  const m=goopMangaCurrent;if(!m)return;const done=readJSON('goop-manga-finished',[]);const i=done.findIndex(x=>x.id===m.id);
+  if(i>=0)done.splice(i,1);else done.unshift({id:m.id,title:m.title,at:Date.now()});writeJSON('goop-manga-finished',done.slice(0,200));drawMangaShelf();
+  const b=document.getElementById('goopMangaFinished');if(b)b.textContent=i>=0?'Mark finished':'Finished';toast(i>=0?'Removed from your finished shelf':'Added to your finished shelf');
+}
 async function goopOpenManga(item){
  const id=String(item.id||'');const type=settings.mangaSource==='pill'?'pill':'mangadex';
  const ticket=++goopMangaSession;goopMangaCurrent={id,type,title:item.title||item.name||'Manga'};goopMangaChapters=[];
  goopMangaPanel();goopMangaBeforeOverflow=document.body.style.overflow;document.body.style.overflow='hidden';
  document.getElementById('goopMangaCaption').textContent=goopMangaCurrent.title;
+ {const b=document.getElementById('goopMangaFinished');if(b)b.textContent=readJSON('goop-manga-finished',[]).some(x=>x.id===id)?'Finished':'Mark finished';}
  goopMangaMessage('Loading manga details and chapters…');
  try{
   const [detail,listing]=await Promise.all([
@@ -10979,6 +10996,7 @@ async function goopReadMangaChapter(index){
   const response=await fetchJson(goopMangaEndpoint(goopMangaPageRoute(current.type,String(chapter.id))));
   if(ticket!==goopMangaSession)return;
   const pages=Array.isArray(response.pages)?response.pages:[];
+  try{window.goopNowReading={text:current.title,at:Date.now()};mangaReadToday();}catch{}
   try{pushProgress('manga',{key:'manga:'+current.id,id:String(current.id),title:current.title,index,label:'Chapter '+(chapter.chapter||index+1)})}catch{}
   const content=document.getElementById('goopMangaContent');content.replaceChildren();
   const controls=goopMangaNode('div',undefined,'manga-reader-bar');
@@ -11098,16 +11116,22 @@ function addToPlaylist(track){
 }
 function openPlaylists(){
   const body=openDialog('My playlists'),lists=readPlaylists(),names=Object.keys(lists);
+  {const row=document.createElement('div');row.className='gameActions';const code=document.createElement('input');code.className='field';code.placeholder='Shared playlist code';code.maxLength=8;code.style.width='12em';
+    row.append(code,btn('Open shared playlist',async()=>{const c=code.value.trim().toLowerCase();if(!/^[a-f0-9]{8}$/.test(c))throw Error('Codes are 8 letters and numbers.');
+      const r=await fetch(playsBase()+'/api/playlist/'+c,{signal:AbortSignal.timeout(15000)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Could not open it.');
+      const l=readPlaylists();let n=d.name;while(l[n])n+=' (copy)';l[n]=d.songs;writePlaylists(l);toast('Added "'+n+'" from '+d.by);$('playerDialog').close();openPlaylists();}));body.append(row);}
   if(!names.length){body.append(goopMusicText('p','No playlists yet. Open a song and press "Add to playlist".'));return;}
   for(const n of names){
     const box=document.createElement('details');const head=document.createElement('summary');head.textContent=n+' · '+lists[n].length+' songs';box.append(head);
     const row=document.createElement('div');row.className='gameActions';
     row.append(btn('Play all',()=>{const [first,...rest]=lists[n];if(!first)return;goopMusicQueue=rest;$('playerDialog').close();void goopOpenMusic(first);}),
       btn('Shuffle',()=>{const s=[...lists[n]].sort(()=>Math.random()-.5);const [first,...rest]=s;if(!first)return;goopMusicQueue=rest;$('playerDialog').close();void goopOpenMusic(first);}),
+      btn('Share',async()=>{if(!window.goopChatSignedIn?.())throw Error('Sign in to Goop Chat to share playlists.');const r=await window.goopChatApi('playlist-share',{name:n,songs:lists[n]});
+        const msg='Listen to my playlist "'+n+'" on Goop: Music → My playlists → Open shared playlist, code '+r.code;toast('Share code: '+r.code+' (copied)');navigator.clipboard?.writeText(msg).catch(()=>{});}),
       btn('Delete playlist',()=>{if(!confirm('Delete the playlist "'+n+'"?'))return;const l=readPlaylists();delete l[n];writePlaylists(l);$('playerDialog').close();openPlaylists();}));
     box.append(row);
-    lists[n].forEach((s,i)=>{const p=document.createElement('p');p.className='playlistSong';const play=btn('▶',()=>{goopMusicQueue=lists[n].slice(i+1);$('playerDialog').close();void goopOpenMusic(s);});
-      const rm=btn('✕',()=>{const l=readPlaylists();l[n].splice(i,1);writePlaylists(l);$('playerDialog').close();openPlaylists();});rm.title='Remove from playlist';
+    lists[n].forEach((s,i)=>{const p=document.createElement('p');p.className='playlistSong';const play=btn('Play',()=>{goopMusicQueue=lists[n].slice(i+1);$('playerDialog').close();void goopOpenMusic(s);});
+      const rm=btn('Remove',()=>{const l=readPlaylists();l[n].splice(i,1);writePlaylists(l);$('playerDialog').close();openPlaylists();});rm.title='Remove from playlist';
       p.append(play,' '+s.title+(s.artist?' – '+s.artist:'')+' ',rm);box.append(p);});
     body.append(box);
   }
@@ -11926,6 +11950,8 @@ document.addEventListener('keydown',e=>{
 function applyLook(){
   const root=document.documentElement;
   root.classList.toggle('goopCompact',!!extras.compact);
+  root.classList.toggle('goopBigText',!!extras.bigText);root.classList.toggle('goopDyslexic',!!extras.dyslexic);
+  root.classList.toggle('goopCalm',!!extras.calm||!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   const bg=safeUrl(extras.bg);
   const preset={aurora:'radial-gradient(ellipse at 20% 0%,#1d6b52 0%,transparent 55%),radial-gradient(ellipse at 90% 10%,#3b2a7a 0%,transparent 50%),#07100c',
     sunset:'linear-gradient(160deg,#3a1240 0%,#7a2b2b 45%,#0d0a14 100%)',ocean:'linear-gradient(180deg,#05283a 0%,#04121c 100%)',space:'radial-gradient(circle at 70% 20%,#26305e 0%,#090b17 60%)'}[extras.bg];
@@ -11974,10 +12000,15 @@ function buildExtrasSettings(){
   const compact=document.createElement('input');compact.type='checkbox';compact.checked=!!extras.compact;
   compact.onchange=()=>{extras.compact=compact.checked;saveExtras();applyLook();};row('Compact mode (smaller spacing for small screens)',compact);
   const listP=document.createElement('input');listP.type='checkbox';listP.checked=extras.listParties!==false;
-  listP.onchange=()=>{extras.listParties=listP.checked;saveExtras();};row('List my watch parties in Goop Chat (🎬)',listP);
+  listP.onchange=()=>{extras.listParties=listP.checked;saveExtras();};row('List my watch parties in Goop Chat',listP);
   const quality=document.createElement('select');quality.className='field';[['720','Data saver (up to 720p)'],['best','Best available']].forEach(([v,l])=>quality.add(new Option(l,v)));
   quality.value=movieQuality();quality.onchange=()=>{extras.movieQuality=quality.value;saveExtras();};
   row('Movie quality',quality,'Data saver uses about half the data, which keeps the server cheaper to run.');
+  const a11y=(label,key)=>{const c=document.createElement('input');c.type='checkbox';c.checked=!!extras[key];c.onchange=()=>{extras[key]=c.checked;saveExtras();applyLook();};row(label,c);};
+  {const c=document.createElement('input');c.type='checkbox';try{c.checked=localStorage.getItem('goop-offline-off')!=='1'}catch{c.checked=true}
+    c.onchange=()=>{try{localStorage.setItem('goop-offline-off',c.checked?'0':'1')}catch{}toast(c.checked?'Offline mode is on from the next visit.':'Offline mode is off.');};
+    row('Offline mode (keep a copy so Goop opens with no internet; it always loads fresh when online)',c);}
+  a11y('Bigger text','bigText');a11y('Easier-to-read font (dyslexia friendly)','dyslexic');a11y('Reduce motion (no animations or falling effects)','calm');
   const tour=document.createElement('button');tour.type='button';tour.className='btn';tour.textContent='Show the welcome tour again';tour.onclick=()=>showTour(true);g.append(tour);
   anchor.before(g);
 }
@@ -12026,6 +12057,9 @@ function showTour(force=false){
     +'.lyrics{max-height:260px;overflow-y:auto;line-height:1.5;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,.25)}.lyricLine{margin:2px 0;opacity:.7}.lyricLine.now{opacity:1;font-weight:700;color:#86efac}'
     +'#goopSpeedrun{position:fixed;top:12px;right:12px;z-index:2147483000;background:rgba(10,20,14,.92);color:#fff;border:1px solid rgba(134,239,172,.5);border-radius:12px;padding:8px 12px;display:grid;gap:2px;min-width:170px;font-variant-numeric:tabular-nums;box-shadow:0 6px 20px rgba(0,0,0,.4)}'
     +'#goopSpeedrun strong{font-size:1.7rem}#goopSpeedrun div{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}#goopSpeedrun .btn{padding:2px 8px;font-size:.8rem}.gotwNote{font-weight:700;color:#86efac}'
+    +'.linkOk{border-color:rgba(34,197,94,.6)!important}.linkBad{opacity:.6;border-color:rgba(239,68,68,.6)!important}'
+    +'.goopBigText{font-size:118%}.goopBigText body{font-size:1.08rem}.goopDyslexic body,.goopDyslexic button,.goopDyslexic input,.goopDyslexic textarea,.goopDyslexic select{font-family:"Comic Sans MS","Comic Neue","Atkinson Hyperlegible",Verdana,sans-serif!important;letter-spacing:.03em;word-spacing:.12em}.goopDyslexic p,.goopDyslexic li{line-height:1.7}'
+    +'.goopCalm *,.goopCalm *::before,.goopCalm *::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important;scroll-behavior:auto!important}'
     +'.qotdQ{font-size:1.15rem;font-weight:700}.qotdList{display:grid;gap:4px;margin-top:10px;max-height:50vh;overflow-y:auto}.qotdAnswer{margin:0;padding:6px 10px;border-radius:8px;background:rgba(127,127,127,.12)}'
     +'.goopHuntCoin{position:fixed;z-index:2147482000;width:40px;height:40px;border:0;padding:0;background:none;cursor:pointer;animation:goopHunt 1.6s ease-in-out infinite}@keyframes goopHunt{50%{transform:translateY(-6px) rotate(12deg)}}'
     +'.playlistSong{margin:4px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.playlistSong .btn{padding:2px 8px}'
@@ -12224,8 +12258,10 @@ window.goopRenderProfile=function(p,{bannerSrc,avatarSrc}={}){
   body.append(el('h3',p.label||p.handle||'Someone'));
   body.append(el('div',[p.handle?'@'+p.handle:'',p.pronouns].filter(Boolean).join(' · '),'psub'));
   if(p.status&&(p.status.text||p.status.emoji))body.append(el('div',(p.status.emoji?p.status.emoji+' ':'')+(p.status.text||''),'pstatus'));
-  if(p.playing)body.append(el('div','🎮 Playing '+p.playing,'pplaying'));
-  if(p.listening)body.append(el('div','🎵 Listening to '+p.listening,'pplaying'));
+  if(p.playing)body.append(el('div','Playing '+p.playing,'pplaying'));
+  if(p.listening)body.append(el('div','Listening to '+p.listening,'pplaying'));
+  if(p.watching)body.append(el('div','Watching '+p.watching,'pplaying'));
+  if(p.reading)body.append(el('div','Reading '+p.reading,'pplaying'));
   const section=(title,content)=>{if(!content)return;const s=el('div',null,'psection');s.append(el('h4',title));if(typeof content==='string')s.append(el('p',content));else s.append(content);body.append(s);};
   section('About me',p.bio||'');
   section('Member since',p.joined?new Date(p.joined).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):'');
@@ -12301,6 +12337,17 @@ async function openQotd(){
   const draw=()=>list.replaceChildren(...(r.answers.length?r.answers.map(a=>{const x=p('','qotdAnswer');const b=document.createElement('b');b.textContent=a.label+': ';x.append(b,a.text);return x;}):[p('No answers yet. Be the first!','muted')]));draw();
   body.append(p(r.question,'qotdQ'),input,btn(r.mine?'Change my answer':'Answer',async()=>{const t=input.value.trim();if(!t)throw Error('Type an answer first.');await window.goopChatApi('qotd',{text:t});r=await window.goopChatApi('qotd');draw();toast('Answer posted');}),list);
 }
+// Which Goop addresses work from this network right now, plus backup links staff add.
+async function checkLinks(backups){
+  const sec=homeSection('linkCheck','Goop links','homeEvents');const shelf=sec.querySelector('.shelf');
+  let listed=[];try{const r=await fetch('https://cdn.jsdelivr.net/gh/goopunblocked/svg@main/gateways.json',{signal:AbortSignal.timeout(5000)});if(r.ok)listed=await r.json();}catch{}
+  const links=[...new Set((Array.isArray(listed)?listed:[]).map(String))].map(u=>({url:u,name:new URL(u).hostname,gateway:true})).concat(backups.map(b=>({url:b.url,name:b.name})));
+  if(!links.length)return;
+  const chips=links.map(l=>{const c=chip(l.name,'Checking…',()=>{try{window.open(l.url,'_blank','noopener')}catch{}});c.dataset.url=l.url;return c;});
+  shelf.replaceChildren(...chips);sec.hidden=false;
+  await Promise.all(links.map(async(l,i)=>{let ok=false;try{if(l.gateway){const r=await fetch(l.url.replace(/\/$/,'')+'/health',{cache:'no-store',signal:AbortSignal.timeout(6000)});ok=r.ok;}else{await fetch(l.url,{mode:'no-cors',cache:'no-store',signal:AbortSignal.timeout(6000)});ok=true;}}catch{}
+    const sub=chips[i].querySelector('small,span:last-child');if(sub)sub.textContent=ok?'Works on this network':'Blocked or down here';chips[i].classList.toggle('linkBad',!ok);chips[i].classList.toggle('linkOk',ok);}));
+}
 async function drawCommunity(){
   if(!playsBase())return;
   let info;try{info=await (await fetch(playsBase()+'/api/chat/public-info',{signal:AbortSignal.timeout(20000)})).json();}catch{return;}
@@ -12309,6 +12356,7 @@ async function drawCommunity(){
     const sub=info.qotd.count?info.qotd.count+' answer'+(info.qotd.count===1?'':'s')+(info.qotd.sample?.[0]?' · '+info.qotd.sample[0].label+': '+info.qotd.sample[0].text:''):'Be the first to answer';
     shelf.replaceChildren(chip(info.qotd.question,sub,()=>void openQotd()));q.hidden=false;
   }
+  void checkLinks(info.backupLinks||[]);
   const ev=homeSection('homeEvents','Upcoming events','gameOfDay');
   const events=(info.events||[]).filter(e=>e.starts>Date.now()-3*3600000);
   ev.querySelector('.shelf').replaceChildren(...events.map(e=>chip(e.title,new Date(e.starts).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' · '+e.going+' going',()=>{
@@ -12366,6 +12414,7 @@ function gameOfWeek(){return gotwJob||=fetch(playsBase()+'/api/plays/gotw?voter=
   ACHIEVEMENTS.push(['challenger','Challenger','Finish 5 daily challenges',x=>(x.challenges||0)>=5]);
 }
 drawChallenge();
+try{drawMangaShelf();}catch{}
 
 // ================= Movies: trending and genres =================
 let genreJob=null;
@@ -12441,7 +12490,7 @@ void (async()=>{
 buildExtrasSettings();applyLook();drawTools();drawSavedTabs();
 // ================= Home layout: categories first, a few rows, the rest under "More for you" =================
 const HOME_ROWS={recents:'Continue playing',dailyChallenge:'Daily challenge',watching:'Continue watching',friendsPlaying:'Friends are playing',
-  gameOfDay:'Game of the day',favorites:'Favorite games',savedTabs:'Tabs from last time',watchlist:'Your watchlist',reading:'Continue reading',
+  gameOfDay:'Game of the day',favorites:'Favorite games',mangaShelf:'Finished manga',homeQotd:'Question of the day',linkCheck:'Goop links',savedTabs:'Tabs from last time',watchlist:'Your watchlist',reading:'Continue reading',
   trending:'Trending this week',topRated:'Top rated',homeEvents:'Upcoming events'};
 const LAYOUT_KEY='goop-home-layout',SHOWN_ROWS=3;
 const homeLayout=()=>{const l=readJSON(LAYOUT_KEY,{});return {order:Array.isArray(l.order)?l.order:[],hidden:Array.isArray(l.hidden)?l.hidden:[]};};
@@ -13913,7 +13962,7 @@ function lookEditor(){
 let presenceTimer=0;
 async function afterSignIn(){
   clearInterval(presenceTimer);
-  const beat=()=>{const now=window.goopNowPlaying,song=window.goopNowListening;void api('presence',{listening:song&&Date.now()-song.at<10*60000&&document.getElementById('goopMusicOverlay')?song.text:'',playing:now&&Date.now()-now.at<15*60000?now.name:''}).catch(()=>{});};
+  const beat=()=>{const now=window.goopNowPlaying,song=window.goopNowListening;void api('presence',{listening:song&&Date.now()-song.at<10*60000&&document.getElementById('goopMusicOverlay')?song.text:'',watching:window.goopNowWatching&&Date.now()-window.goopNowWatching.at<15*60000&&document.getElementById('goopMovieVideo')?window.goopNowWatching.text:'',reading:window.goopNowReading&&Date.now()-window.goopNowReading.at<20*60000&&document.getElementById('goopMangaPanel')?window.goopNowReading.text:'',playing:now&&Date.now()-now.at<15*60000?now.name:''}).catch(()=>{});};
   beat();presenceTimer=setInterval(()=>{if(token)beat();},60000);signal.addEventListener('abort',()=>clearInterval(presenceTimer),{once:true});
   try{const r=await api('emojis');emojiNames=new Set(r.emojis||[]);messageKey='';}catch{}
   try{
@@ -14004,6 +14053,16 @@ async function staffDashboard(){
     for(const x of gr.requests.slice(0,30)){const row=node('div',undefined,'searchHit');row.append(node('strong',x.name+(x.status==='done'?' ✓':'')),node('small',(x.link||'no link')+' · '+new Date(x.time).toLocaleDateString(),'hint'));
       row.append(button(x.status==='done'?'Reopen':'Mark done',async()=>{await api('game-request',{id:x.id,status:x.status==='done'?'open':'done'});await staffDashboard();}),button('Remove',async()=>{await api('game-request',{id:x.id,status:'remove'});await staffDashboard();}));wrap.append(row);}
     if(!gr.requests.length)wrap.append(node('p','No requests yet. People send them from Games → Request a game.','hint'));}catch{}
+  // Suggestions from the Credits page
+  try{const sg=await api('suggestions');wrap.append(node('h4','Suggestions ('+sg.suggestions.filter(x=>x.status==='open').length+' open)'));
+    for(const x of sg.suggestions.slice(0,30)){const row=node('div',undefined,'searchHit');row.append(node('p',x.text),node('small',(x.name?x.name+' · ':'')+new Date(x.time).toLocaleDateString()+(x.status==='done'?' · done':''),'hint'));
+      row.append(button(x.status==='done'?'Reopen':'Mark done',async()=>{await api('suggestion',{id:x.id,status:x.status==='done'?'open':'done'});await staffDashboard();}),button('Remove',async()=>{await api('suggestion',{id:x.id,status:'remove'});await staffDashboard();}));wrap.append(row);}
+    if(!sg.suggestions.length)wrap.append(node('p','No suggestions yet. People send them from the Credits page.','hint'));}catch{}
+  // Backup links shown on Home's link checker
+  if(can('manage')){wrap.append(node('h4','Backup links (shown on Home with a check of whether each works)'));
+    actionForm(wrap,'Save backup links',f=>{const t=field(f,'One link per line: Name | https://address','textarea');t.rows=4;
+      void fetch(String(window.GOOP_BACKEND_URL||'').replace(/\/$/,'')+'/api/chat/public-info').then(r=>r.json()).then(i=>{t.value=(i.backupLinks||[]).map(l=>l.name+' | '+l.url).join('\n');}).catch(()=>{});
+      return async()=>{const links=t.value.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const [a,b]=x.includes('|')?x.split('|').map(s=>s.trim()):['',x];return {name:a||undefined,url:b};});await api('backup-links',{links});feedback('Backup links saved.');};});}
   // Collections
   wrap.append(node('h4','Game collections (shown on Home)'));
   actionForm(wrap,'Save collections',f=>{const t=field(f,'"# Collection name" on its own line, then one game per line','textarea');t.rows=8;
@@ -15629,10 +15688,31 @@ window.goopPrograms.credits=function(root){
   const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e;};
   const wrap=el('div',null,'credits');
   const logo=el('img',null,'logo');logo.alt='Goop logo';logo.src=window.GOOP_LOGO_BIG;
-  wrap.append(logo,el('h2','Credits'),el('p','Thank you to everyone who made Goop what it is. 💚','lead'));
+  wrap.append(logo,el('h2','Credits'),el('p','Thank you to everyone who made Goop what it is.','lead'));
   for(const [title,names] of CREDITS){const g=el('section',null,'credGroup');const list=el('div',null,'credNames');for(const n of names)list.append(el('span',n));g.append(el('h3',title),list);wrap.append(g);}
+  wrap.append(el('p','Made by the Goop team and community, for everyone who just wants to play.','lead'));
+  const sg=el('section',null,'credGroup');const t=el('textarea');t.rows=3;t.maxLength=500;t.placeholder='What should we add or fix?';const nm=el('input');nm.maxLength=24;nm.placeholder='Your name (optional)';
+  const out=el('p','','lead');const send=el('button','Send suggestion');send.type='button';
+  send.onclick=async()=>{const text=t.value.trim();if(!text){t.focus();return;}send.disabled=true;out.textContent='Sending…';
+    try{const r=await fetch(String(window.GOOP_BACKEND_URL||'').replace(/\/$/,'')+'/api/suggest',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({text,name:nm.value.trim()})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'HTTP '+r.status);t.value='';out.textContent='Thanks! The Goop staff will read it.';}
+    catch(e){out.textContent='Could not send: '+e.message;}send.disabled=false;};
+  sg.append(el('h3','Suggest a feature'),t,nm,send,out);wrap.append(sg);
   root.append(wrap);
 };
+})();
+/* ===== Offline mode: a network-first service worker keeps a copy of Goop for when there is no internet ===== */
+(function(){
+  try{
+    if(!('serviceWorker' in navigator)||location.protocol!=='https:'||window.GOOP_NO_OFFLINE)return;
+    let off=false;try{off=localStorage.getItem('goop-offline-off')==='1'}catch{}
+    if(off){navigator.serviceWorker.getRegistrations?.().then(rs=>rs.forEach(r=>{if(/\/sw\.js$/.test(r.active?.scriptURL||''))r.unregister();})).catch(()=>{});return;}
+    const go=()=>navigator.serviceWorker.register(new URL('sw.js',location.href).href).catch(()=>{});
+    if(document.readyState==='complete')go();else addEventListener('load',go,{once:true});
+  }catch{}
+  const banner=()=>{let b=document.getElementById('goopOffline');if(navigator.onLine){b?.remove();return;}
+    if(!b){b=document.createElement('div');b.id='goopOffline';b.setAttribute('role','status');b.textContent='You are offline. Built-in games still work; everything else comes back when you reconnect.';document.body.append(b);}};
+  addEventListener('online',banner);addEventListener('offline',banner);
+  const st=document.createElement('style');st.textContent='#goopOffline{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:2147482500;background:#7c2d12;color:#fff;padding:8px 14px;border-radius:999px;font-size:.9rem;max-width:calc(100vw - 32px);text-align:center}';document.head.append(st);
 })();
 /* ===== Holiday coin hunt: in December a Goop coin sometimes hides on the page. Signed-in chat members can grab up to 5 a day. ===== */
 (function(){
