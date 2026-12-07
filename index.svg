@@ -13066,6 +13066,9 @@ async function api(path,data) {
   return result;
 }
 function errorText(id,msg){$(id).textContent=msg;}
+// Other screens (Sports' pick'em, fantasy, game chat) use the signed-in account through these.
+window.goopChatApi=(p,d)=>token?api(p,d):Promise.reject(Object.assign(Error('Sign in to Goop Chat first.'),{status:401}));
+window.goopChatSignedIn=()=>token&&user?{label:user.label,handle:user.handle}:null;
 // Show or hide the password while typing it.
 {
   const box=$('password'),toggle=node('button','Show','link'),row=node('span',undefined,'passwordRow');
@@ -13133,7 +13136,7 @@ $('authForm').onsubmit=async e=>{
       catch{if(gen===pageGeneration)errorText('authError','Connection lost. Start sign-in again.');return;}
       if(gen!==pageGeneration)return;
     }
-    token=r.token;parentPort?.postMessage({type:'session',token});user=r.user;sessionVersion++;$('authForm').reset();$('auth').hidden=true;
+    token=r.token;parentPort?.postMessage({type:'session',token});user=r.user;sessionVersion++;setTimeout(()=>window.dispatchEvent(new Event('goop-chat-auth')));$('authForm').reset();$('auth').hidden=true;
     if(r.recovery){$('recoveryKey').textContent=r.recovery;$('recovery').hidden=false;}
     else await enter();
   }catch(err){
@@ -13194,7 +13197,7 @@ function clearVisit(){
 function signedOut(message=''){
   playerAccount.logout();
   clearVisit();
-  parentPort?.postMessage({type:'session',token:''});voice.leave(false);sessionVersion++;version++;token='';user=null;home=null;selection=null;nextHome=0;
+  parentPort?.postMessage({type:'session',token:''});setTimeout(()=>window.dispatchEvent(new Event('goop-chat-auth')));voice.leave(false);sessionVersion++;version++;token='';user=null;home=null;selection=null;nextHome=0;
   messageKey=navKey=voiceKey='';pending=null;drafts.clear();$('text').value='';$('messages').replaceChildren();
   $('tools').close();$('toolBody').replaceChildren();$('recoveryKey').textContent='';$('recovery').hidden=$('app').hidden=true;
   $('auth').hidden=false;mode('signin');errorText('authError',message);
@@ -14938,8 +14941,13 @@ css.textContent='.sports{display:grid;grid-template-columns:minmax(0,1fr);gap:14
  +'.spNews img{width:100%;aspect-ratio:16/9;object-fit:cover;background:rgba(127,127,127,.2)}.spNews b,.spNews p,.spNews small{margin:0 12px}.spNews p{font-size:.88rem;opacity:.8}.spNews small{opacity:.6;margin-bottom:10px}.spEmpty{opacity:.75;padding:24px;text-align:center}'
  +'.spBtns{display:flex;gap:6px;flex-wrap:wrap}.spBtns button{padding:5px 10px;font-size:.85rem;border-radius:999px}.spBtns .liveBtn{background:#dc2626;color:#fff;border-color:transparent}.spWhere{display:flex;gap:5px;flex-wrap:wrap;align-items:center;font-size:.78rem}.spWhere a,.spWhere span.ch{border:1px solid rgba(127,127,127,.35);border-radius:999px;padding:1px 8px;text-decoration:none;color:inherit;opacity:.9}.spWhere a:hover{border-color:var(--accent,#7c5cff)}'
  +'.spSection{display:grid;gap:8px}.spSection h3{margin:6px 0 0}.spList{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.spItem{display:grid;gap:4px;border:1px solid rgba(127,127,127,.3);border-radius:12px;padding:10px 12px;background:rgba(127,127,127,.07);text-decoration:none;color:inherit}.spItem small{opacity:.7}a.spItem:hover,button.spItem:hover{border-color:var(--accent,#7c5cff)}button.spItem{text-align:left;font:inherit;cursor:pointer}'
+ +'.spPick{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;align-items:center;font-size:.8rem}.spPick button{padding:4px 6px;font-size:.78rem;border-radius:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.spPick button[aria-pressed="true"]{background:var(--accent,#7c5cff);color:#fff;border-color:transparent}.spPick .pct{grid-column:2/4;height:5px;border-radius:3px;background:rgba(127,127,127,.3);overflow:hidden}.spPick .pct span{display:block;height:100%;background:var(--accent,#7c5cff)}.spRes{font-size:.8rem;font-weight:700}.spRes.win{color:#22c55e}.spRes.loss{color:#ef4444}'
+ +'.spPlay{display:grid;gap:16px}.spBox{border:1px solid rgba(127,127,127,.3);border-radius:12px;padding:12px 14px;background:rgba(127,127,127,.06);display:grid;gap:8px}.spBox h3{margin:0}.spBox table{border-collapse:collapse;width:100%;font-size:.9rem}.spBox td,.spBox th{padding:4px 6px;text-align:left}.spBox td.n,.spBox th.n{text-align:right;font-variant-numeric:tabular-nums}.spBox tr.me td{background:rgba(124,92,255,.15)}'
+ +'.spQ{display:grid;gap:6px}.spQ .opts{display:flex;flex-wrap:wrap;gap:6px}.spQ .opts button[aria-pressed="true"]{background:var(--accent,#7c5cff);color:#fff}.spQ .opts .right{background:#16a34a;color:#fff}.spQ .opts .wrong{background:#dc2626;color:#fff}'
+ +'.spPlayers{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;max-height:420px;overflow:auto}.spPlayer2{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;border:1px solid rgba(127,127,127,.25);border-radius:10px;padding:5px 8px}.spPlayer2 img{width:34px;height:26px;object-fit:cover;border-radius:4px}.spPlayer2 small{display:block;opacity:.7}'
+ +'.spChat{width:min(460px,94vw);border:1px solid rgba(127,127,127,.4);border-radius:14px;padding:0;background:var(--panel,#13261a);color:inherit}.spChat::backdrop{background:rgba(0,0,0,.5)}.spChat header{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid rgba(127,127,127,.3)}.spChat .log{height:min(50vh,380px);overflow:auto;padding:8px 12px;display:grid;align-content:start;gap:6px}.spChat .log p{margin:0}.spChat .log b{margin-right:6px}.spChat form{display:flex;gap:6px;padding:10px 12px;border-top:1px solid rgba(127,127,127,.3)}.spChat input{flex:1}'
  +'@media (max-width:520px){.spTabs button{padding:6px 9px}.spDay{margin-left:0;width:100%;justify-content:space-between}.spGames{grid-template-columns:1fr}}';
-const pcss=document.createElement('style');pcss.textContent='.spPlayer{width:min(960px,96vw);padding:0;border:1px solid rgba(127,127,127,.4);border-radius:14px;background:#000;color:#fff}.spPlayer::backdrop{background:rgba(0,0,0,.75)}.spPlayer iframe{display:block;width:100%;aspect-ratio:16/9;border:0}.spPlayer .bar{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;font-size:.9rem}.spPlayer .bar a{color:#9ecbff}.spPlayer .bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';document.head.append(pcss);
+const pcss=document.createElement('style');pcss.textContent='.spToasts{position:fixed;left:16px;bottom:16px;z-index:9001;display:grid;gap:8px;max-width:min(340px,calc(100vw - 32px))}.spToast{background:var(--panel,#13261a);color:inherit;border:1px solid var(--line,#2f5a3b);border-left:4px solid var(--accent,#22c55e);border-radius:10px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.4);display:flex;gap:10px;align-items:start;font-size:.9rem}.spToast button{padding:0 6px;background:none;border:0;color:inherit;font-size:1.1rem;cursor:pointer}@media (max-width:640px){.spToasts{left:auto;right:8px;max-width:calc(100vw - 110px)}}.spPlayer{width:min(960px,96vw);padding:0;border:1px solid rgba(127,127,127,.4);border-radius:14px;background:#000;color:#fff}.spPlayer::backdrop{background:rgba(0,0,0,.75)}.spPlayer iframe{display:block;width:100%;aspect-ratio:16/9;border:0}.spPlayer .bar{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;font-size:.9rem}.spPlayer .bar a{color:#9ecbff}.spPlayer .bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';document.head.append(pcss);
 document.head.append(css);
 const LEAGUES=[['nfl','NFL','🏈','football','nfl'],['nba','NBA','🏀','basketball','nba'],['mlb','MLB','⚾','baseball','mlb'],['nhl','NHL','🏒','hockey','nhl'],['ncaaf','College football','🏈','football','college-football'],
   ['ncaab','College basketball','🏀','basketball','mens-college-basketball'],['wnba','WNBA','🏀','basketball','wnba'],['mls','MLS','⚽','soccer','usa.1'],['epl','Premier League','⚽','soccer','eng.1'],
@@ -14980,18 +14988,23 @@ window.goopPrograms.sports=function(root,signal){
   const button=(l,f,c)=>{const b=el('button',l,c);b.type='button';b.onclick=f;return b;};
   const gw=String(window.GOOP_BACKEND_URL||'').replace(/\/$/,'');
   let league=store.get('goop-sports-league','nfl');if(!LEAGUES.some(l=>l[0]===league))league='nfl';
-  let tab=store.get('goop-sports-tab','scores');if(!['scores','standings','news','watch'].includes(tab))tab='scores';
+  let tab=store.get('goop-sports-tab','scores');if(!['scores','standings','news','watch','play'].includes(tab))tab='scores';
   let videos={};const cards=new Map();
   let day=0,timer=0,seq=0;const fav=new Set(store.get('goop-sports-fav',[]));
   const wrap=el('div',null,'sports');root.append(wrap);
-  const title=el('h2','Sports');const updated=el('small');title.append(updated);
+  const title=el('h2','Sports');const updated=el('small');
+  const alertsBtn=button('',async()=>{const on=!store.get('goop-sports-alerts',true);store.set('goop-sports-alerts',on);if(on&&window.Notification&&Notification.permission==='default'){try{await Notification.requestPermission();}catch{}}showAlerts();});
+  const showAlerts=()=>{const on=store.get('goop-sports-alerts',true);alertsBtn.textContent='Score alerts: '+(on?'On':'Off');alertsBtn.title=on?'You get a pop-up when a team you follow scores, starts or finishes.':'Turn on pop-ups for teams you follow.';};showAlerts();
+  title.append(updated,alertsBtn);const chatApi=(p,d)=>window.goopChatApi?window.goopChatApi(p,d):Promise.reject(Object.assign(Error('Sign in to Goop Chat first.'),{status:401}));const me=()=>window.goopChatSignedIn?.()||null;
+  const openChatScreen=()=>document.querySelector('#goopNav [data-goop-section="chat"]')?.click();
+  const signInNote=what=>{const p=el('div',null,'spBox');p.append(el('h3','Sign in to play'),el('p','Sign in to Goop Chat to '+what+'. Your picks and points are saved to your account.','spMeta'),button('Open Chat to sign in',openChatScreen));return p;};
   const leagues=el('div',null,'spLeagues');leagues.setAttribute('role','group');leagues.setAttribute('aria-label','League');
   const tabs=el('div',null,'spTabs');const dayBox=el('div',null,'spDay');const dayLabel=el('strong');
   const bar=el('div',null,'spBar');bar.append(tabs,dayBox);
-  const body=el('div');const note=el('p','Scores and news from ESPN. Videos come only from official league, broadcaster and team channels. Tap a team name to follow it: followed teams are highlighted and shown first.','spMeta');note.style.whiteSpace='normal';
+  const body=el('div');const note=el('p','Scores and news from ESPN. Videos come only from official league, broadcaster and team channels. Tap a team name to follow it: followed teams are highlighted, shown first and get score alerts.','spMeta');note.style.whiteSpace='normal';
   wrap.append(title,leagues,bar,body,note);
   for(const [id,name,icon] of LEAGUES){const b=button(icon+' '+name,()=>{league=id;store.set('goop-sports-league',id);day=0;draw();});b.dataset.league=id;leagues.append(b);}
-  for(const [id,name] of [['scores','Scores'],['watch','Watch'],['standings','Standings'],['news','News']]){const b=button(name,()=>{tab=id;store.set('goop-sports-tab',id);draw();});b.dataset.tab=id;tabs.append(b);}
+  for(const [id,name] of [['scores','Scores'],['watch','Watch'],['play','Play'],['standings','Standings'],['news','News']]){const b=button(name,()=>{tab=id;store.set('goop-sports-tab',id);draw();});b.dataset.tab=id;tabs.append(b);}
   const todayBtn=button('Today',()=>{day=0;draw();});dayBox.append(button('◀',()=>{day--;draw();}),dayLabel,button('▶',()=>{day++;draw();}),todayBtn);
   async function load(kind,dates){
     const q=dates?'?dates='+dates:'';
@@ -15002,7 +15015,27 @@ window.goopPrograms.sports=function(root,signal){
     if(!r.ok)throw new Error('Sports data is unavailable right now.');
     return trimDirect(kind,await r.json());
   }
-  const toggleFav=name=>{if(!name)return;fav.has(name)?fav.delete(name):fav.add(name);store.set('goop-sports-fav',[...fav]);draw(true);};
+  const toggleFav=name=>{if(!name)return;fav.has(name)?fav.delete(name):fav.add(name);store.set('goop-sports-fav',[...fav]);const m=store.get('goop-sports-favleague',{});if(fav.has(name))m[name]=league;else delete m[name];store.set('goop-sports-favleague',m);draw(true);};
+  // ----- Pick'em: pick a winner before kickoff, 10 coins for each right pick -----
+  let picks={},crowd={};const pickDate=()=>{const d=new Date();d.setDate(d.getDate()+day);return ymd(d);};
+  async function loadPicks(){if(!me())return false;try{const r=await chatApi('sports/pickem/'+league+'/'+pickDate());picks=r.picks||{};crowd=r.crowd||{};return true;}catch{return false;}}
+  function pickRow(g){
+    if(!g.home||!me())return null;const mine=picks[g.id];
+    if(g.state!=='pre'){if(!mine)return null;const r=mine.result;const t=(mine.side==='home'?g.home:g.away).abbr||(mine.side==='home'?g.home:g.away).name;
+      return el('div',r==null?'Your pick: '+t:r===1?'Your pick: '+t+' - right! +10 coins':r===2?'Your pick: '+t+' - tie':'Your pick: '+t+' - missed','spRes'+(r===1?' win':r===0?' loss':''));}
+    const row=el('div',null,'spPick');row.append(el('span','Pick:'));
+    for(const side of ['away','home']){const s=g[side];const b=button(s.abbr||s.name,async()=>{const next=mine?.side===side?null:side;try{await chatApi('sports/pick',{league,date:pickDate(),game:g.id,side:next});if(next)picks[g.id]={side:next,result:null};else delete picks[g.id];const c=crowd[g.id]||(crowd[g.id]={home:0,away:0});if(mine)c[mine.side]--;if(next)c[next]++;row.replaceWith(pickRow(g)||el('span'));}catch(e){b.title=e.message;b.textContent='Could not pick';}});b.setAttribute('aria-pressed',String(mine?.side===side));b.title='Pick '+s.name+' to win';row.append(b);}
+    const c=crowd[g.id];if(c&&(c.home+c.away)){const bar=el('div',null,'pct');const fill=el('span');fill.style.width=Math.round(c.away/(c.home+c.away)*100)+'%';bar.append(fill);bar.title=Math.round(c.away/(c.home+c.away)*100)+'% picked '+(g.away.abbr||g.away.name);row.append(el('span'),bar);}
+    return row;
+  }
+  // ----- Game chat: a chat room for each game -----
+  function gameChat(g){
+    const d=document.createElement('dialog');d.className='spChat';const head=el('header');head.append(el('b',(g.away?.abbr||g.away?.name||'')+' at '+(g.home?.abbr||g.home?.name||'')+' chat'),button('Close',()=>d.close()));
+    const log=el('div',null,'log');const form=el('form');const input=el('input');input.maxLength=400;input.placeholder=me()?'Say something about the game':'Sign in to Goop Chat to talk';input.disabled=!me();const send=el('button','Send');send.type='submit';send.disabled=!me();form.append(input,send);
+    let poll=0;const load=async()=>{try{const r=await chatApi('sports/chat/'+league+'/'+g.id);const atEnd=log.scrollTop+log.clientHeight>=log.scrollHeight-20;log.replaceChildren(...(r.messages.length?r.messages.map(m=>{const p=el('p');p.append(el('b',m.label),m.text);p.title=new Date(m.time).toLocaleTimeString();return p;}):[el('p','No messages yet. Start the conversation!','spMeta')]));if(atEnd)log.scrollTop=log.scrollHeight;}catch(e){log.replaceChildren(el('p',e.status===401?'Sign in to Goop Chat to see the game chat.':'Could not load the chat: '+e.message,'spMeta'));}};
+    form.onsubmit=async e=>{e.preventDefault();const text=input.value.trim();if(!text)return;send.disabled=true;try{await chatApi('sports/chat',{league,game:g.id,text});input.value='';await load();log.scrollTop=log.scrollHeight;}catch(err){input.placeholder=err.message;input.value='';}send.disabled=false;input.focus();};
+    d.append(head,log,form);document.body.append(d);d.addEventListener('close',()=>{clearInterval(poll);d.remove();});d.showModal();load();poll=setInterval(load,4000);
+  }
   function play(v,label){
     const d=document.createElement('dialog');d.className='spPlayer';
     const f=document.createElement('iframe');f.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(v.id)+'?autoplay=1&rel=0';f.title=v.title||label;
@@ -15014,7 +15047,7 @@ window.goopPrograms.sports=function(root,signal){
   }
   window.goopSportsPlay=play;
   function videoButtons(g){
-    const v=videos[g.id];if(!v)return null;const box=el('div',null,'spBtns');
+    const v=videos[g.id];if(!v)return null;const box=el('div',null,'spBtns spVid');
     if(v.live)box.append(button('🔴 Watch live',()=>play(v.live,'Live'),'liveBtn'));
     if(v.highlights)box.append(button('▶ Highlights',()=>play(v.highlights,'Highlights')));
     return box;
@@ -15048,6 +15081,8 @@ window.goopPrograms.sports=function(root,signal){
     else card.append(el('div',g.name||''));
     const wt=where(g.tv);if(wt)card.append(wt);if(g.venue)card.append(el('div',g.venue,'spMeta'));
     const vb=videoButtons(g);if(vb)card.append(vb);cards.set(g.id,{card,g});
+    const pr=pickRow(g);if(pr)card.append(pr);
+    if(g.home&&g.state!=='post'||g.state==='post'&&Date.now()-Date.parse(g.date)<6*3600e3&&g.home){const cb=el('div',null,'spBtns');cb.append(button('Game chat',()=>gameChat(g)));card.append(cb);}
     if(g.link){const a=el('a','Game details ↗');a.href=g.link;a.target='_blank';a.rel='noopener noreferrer';card.append(a);}
     return card;
   }
@@ -15060,14 +15095,15 @@ window.goopPrograms.sports=function(root,signal){
     dayLabel.textContent=day===0?'Today':day===-1?'Yesterday':day===1?'Tomorrow':d.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});
     if(!quiet)body.replaceChildren(el('p','Loading…','spEmpty'));
     try{
-      const data=await load(tab==='scores'||tab==='watch'?'scoreboard':tab,tab==='scores'&&day!==0?ymd(d):'');
+      const data=tab==='play'?{}:await load(tab==='scores'||tab==='watch'?'scoreboard':tab,tab==='scores'&&day!==0?ymd(d):'');
       if(my!==seq||signal.aborted)return;
       updated.textContent='Updated '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
       if(tab==='scores'){
         const games=(data.games||[]).slice().sort((a,b)=>{const f=g=>[g.home?.name,g.away?.name].some(n=>fav.has(n))?0:1;return f(a)-f(b);});
+        if(me())await loadPicks();if(my!==seq||signal.aborted)return;
         const grid=el('div',null,'spGames');
         cards.clear();for(const g of games)grid.append(gameCard(g));body.replaceChildren(games.length?grid:el('p','No games '+(day===0?'today':'on this day')+'. Try another day or league.','spEmpty'));
-        if(games.some(g=>g.state!=='pre'))loadVideos(day!==0?ymd(d):'').then(v=>{if(my!==seq||signal.aborted)return;videos=v;for(const {card,g} of cards.values()){card.querySelector('.spBtns')?.remove();const b=videoButtons(g);if(b)card.append(b);}});
+        if(games.some(g=>g.state!=='pre'))loadVideos(day!==0?ymd(d):'').then(v=>{if(my!==seq||signal.aborted)return;videos=v;for(const {card,g} of cards.values()){card.querySelector('.spVid')?.remove();const b=videoButtons(g);if(b)card.querySelector('.spPick,.spRes,.spBtns')?card.querySelector('.spPick,.spRes,.spBtns').before(b):card.append(b);}});
         // Keep live games fresh while this screen is open.
         if(games.some(g=>g.state==='in'))timer=setTimeout(()=>{if(!document.hidden&&root.isConnected&&!root.hidden)draw(true);else timer=setTimeout(()=>draw(true),30000);},30000);
       }else if(tab==='watch'){
@@ -15091,6 +15127,8 @@ window.goopPrograms.sports=function(root,signal){
             for(const [kind,vid] of [['live',x.live],['highlights',x.highlights]])if(vid){const b=el('button',null,'spItem');b.type='button';b.onclick=()=>play(vid,kind==='live'?'Live':'Highlights');
               b.append(el('b',(kind==='live'?'🔴 Live: ':'▶ Highlights: ')+label),el('small',vid.title+' — '+vid.channel));kind==='live'?list.prepend(b):list.append(b);}}
           now.textContent=list.children.length?'':'Nothing streaming on official channels right now. Highlights appear here a few hours after games end.';now.hidden=!!list.children.length;});
+      }else if(tab==='play'){
+        body.replaceChildren(await drawPlay());
       }else if(tab==='standings'){
         const box=el('div',null,'spTables');
         for(const g of data.groups||[]){
@@ -15112,9 +15150,84 @@ window.goopPrograms.sports=function(root,signal){
       }
     }catch(e){if(my!==seq||signal.aborted)return;body.replaceChildren(el('p','Could not load sports: '+e.message,'spEmpty'));}
   }
+  // ----- Play tab: pick'em leaderboard, daily sports trivia and fantasy -----
+  async function drawPlay(){
+    const box=el('div',null,'spPlay');
+    if(!me()){box.append(signInNote('make picks, play daily trivia and run a fantasy team'));return box;}
+    // Pick'em leaderboard
+    const pk=el('section',null,'spBox');pk.append(el('h3','Pick’em'),el('p','Pick the winner of upcoming games on the Scores tab. Each right pick is worth 10 coins. The board resets every Monday.','spMeta'));box.append(pk);
+    chatApi('sports/pickem-board').then(r=>{pk.append(el('p','You this week: '+r.me.won+' right, '+r.me.lost+' wrong, '+r.me.open+' waiting.'));
+      if(r.top.length){const t=el('table');const h=el('tr');h.append(el('th','#'),el('th','Player'),el('th','Right','n'),el('th','Wrong','n'));t.append(h);r.top.forEach((x,i)=>{const tr=el('tr',null,x.handle===me()?.handle?'me':'');tr.append(el('td',String(i+1)),el('td',x.label),el('td',String(x.won),'n'),el('td',String(x.lost),'n'));t.append(tr);});pk.append(t);}
+      else pk.append(el('p','No picks have been graded this week yet.','spMeta'));}).catch(e=>pk.append(el('p',e.message,'spMeta')));
+    // Trivia
+    const tv=el('section',null,'spBox');tv.append(el('h3','Daily sports trivia'));box.append(tv);
+    chatApi('sports/trivia').then(r=>{
+      if(!r.questions.length){tv.append(el('p','No trivia today: there were no games yesterday.','spMeta'));return;}
+      if(r.done!=null){tv.append(el('p','You got '+r.done+' of '+r.questions.length+' right today. New questions tomorrow.'));return;}
+      tv.append(el('p','Questions about yesterday’s real results. '+r.coins+' coins for each right answer, once a day.','spMeta'));
+      const answers=[];const qEls=r.questions.map((q,i)=>{const w=el('div',null,'spQ');w.append(el('b',(i+1)+'. '+q.q));const o=el('div',null,'opts');for(const opt of q.options){const b=button(opt,()=>{answers[i]=opt;for(const x of o.children)x.setAttribute('aria-pressed',String(x===b));});b.setAttribute('aria-pressed','false');o.append(b);}w.append(o);tv.append(w);return o;});
+      const sub=button('Check my answers',async()=>{if(answers.filter(Boolean).length<r.questions.length){sub.textContent='Answer every question first';return;}sub.disabled=true;try{const res=await chatApi('sports/trivia',{answers});
+        qEls.forEach((o,i)=>{for(const b of o.children){b.disabled=true;if(b.textContent===res.answers[i])b.className='right';else if(b.textContent===answers[i])b.className='wrong';}});
+        sub.replaceWith(el('p','You got '+res.score+' of '+res.total+' right'+(res.coins?' and earned '+res.coins+' coins.':'.')));}catch(e){sub.disabled=false;sub.textContent=e.message;}});tv.append(sub);
+    }).catch(e=>tv.append(el('p',e.message,'spMeta')));
+    // Fantasy
+    const fs=el('section',null,'spBox');fs.append(el('h3','Fantasy basketball (NBA)'),el('p','Pick 5 NBA players. They score points in real games: points + 1.2 per rebound + 1.5 per assist + 3 per steal or block, minus turnovers. A player only scores in games that start while he’s on your team. Top 3 each week win 150, 100 and 50 coins.','spMeta'));box.append(fs);
+    const drawFantasy=async()=>{
+      let r;try{r=await chatApi('sports/fantasy');}catch(e){fs.append(el('p',e.message,'spMeta'));return;}
+      [...fs.children].slice(2).forEach(x=>x.remove());
+      if(r.loading){fs.append(el('p','Loading this week’s players. Try again in a minute.','spMeta'));return;}
+      fs.append(el('p','Your team: '+r.lineup.length+' of 5 players, '+r.points+' points this week. Ends '+new Date(r.endsAt).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'})+'.'));
+      const mine=el('div',null,'spPlayers');for(const p of r.lineup){const c=el('div',null,'spPlayer2');const img=el('img');img.alt='';if(p.headshot)img.src=p.headshot;img.onerror=()=>{img.style.visibility='hidden';};const n=el('div');n.append(el('b',p.name),el('small',(p.team||'')+(p.avg!=null?' · '+p.avg+' avg':'')));c.append(img,n,button('Drop',async()=>{await chatApi('sports/fantasy',{drop:p.id}).catch(()=>{});drawFantasy();}));mine.append(c);}
+      if(r.lineup.length)fs.append(mine);
+      if(r.board.length){const t=el('table');const h=el('tr');h.append(el('th','#'),el('th','Team owner'),el('th','Points','n'));t.append(h);r.board.slice(0,10).forEach((x,i)=>{const tr=el('tr',null,x.me?'me':'');tr.append(el('td',String(i+1)),el('td',x.label),el('td',String(x.pts),'n'));t.append(tr);});fs.append(el('b','This week’s leaders'),t);}
+      const search=el('input');search.placeholder='Search players';search.type='search';const list=el('div',null,'spPlayers');
+      const on=new Set(r.lineup.map(p=>p.id));
+      const fill=()=>{const q=search.value.trim().toLowerCase();list.replaceChildren(...r.players.filter(p=>!q||p.name.toLowerCase().includes(q)||p.team.toLowerCase()===q).slice(0,60).map(p=>{const c=el('div',null,'spPlayer2');const img=el('img');img.alt='';if(p.headshot)img.src=p.headshot;img.onerror=()=>{img.style.visibility='hidden';};const n=el('div');n.append(el('b',p.name),el('small',p.team+' · '+p.avg+' avg'));const b=button(on.has(p.id)?'On team':'Add',async()=>{try{await chatApi('sports/fantasy',{add:p.id});drawFantasy();}catch(e){b.textContent=e.message;}});b.disabled=on.has(p.id)||r.lineup.length>=5;c.append(img,n,b);return c;}));};
+      search.oninput=fill;fill();fs.append(el('b','Players (average fantasy points over the last week)'),search,list);
+    };
+    drawFantasy();
+    return box;
+  }
+  window.addEventListener('goop-chat-auth',()=>{if(tab==='play'||tab==='scores')draw(true);},{signal});
   signal.addEventListener('abort',()=>clearTimeout(timer));
   draw();
 };
+// ----- Score alerts: a pop-up when a team you follow starts, scores or finishes (checks every minute) -----
+(function(){
+  let last={},box=null;
+  function toast(text){
+    if(document.hidden&&window.Notification&&Notification.permission==='granted'){try{new Notification('Goop Sports',{body:text,icon:window.GOOP_LOGO_SMALL});return;}catch{}}
+    if(!box){box=document.createElement('div');box.className='spToasts';box.setAttribute('role','status');document.body.append(box);}
+    const t=document.createElement('div');t.className='spToast';const s=document.createElement('span');s.textContent=text;const x=document.createElement('button');x.type='button';x.textContent='×';x.title='Dismiss';x.onclick=()=>t.remove();t.append(s,x);box.append(t);
+    setTimeout(()=>t.remove(),12000);while(box.children.length>3)box.firstChild.remove();
+  }
+  window.goopSportsToast=toast;
+  async function board(lg){
+    const gw=String(window.GOOP_BACKEND_URL||'').replace(/\/$/,'');
+    if(gw){try{const r=await fetch(gw+'/api/sports/'+lg+'/scoreboard');if(r.ok)return await r.json();}catch{}}
+    const L=LEAGUES.find(l=>l[0]===lg);const r=await fetch('https://site.api.espn.com/apis/site/v2/sports/'+L[3]+'/'+L[4]+'/scoreboard');return trimDirect('scoreboard',await r.json());
+  }
+  async function tick(){
+    if(!store.get('goop-sports-alerts',true))return;
+    if(document.hidden&&!(window.Notification&&Notification.permission==='granted'))return;
+    const fav=store.get('goop-sports-fav',[]);if(!fav.length)return;
+    const map=store.get('goop-sports-favleague',{});
+    for(const lg of [...new Set(fav.map(n=>map[n]).filter(l=>LEAGUES.some(x=>x[0]===l)))]){
+      let b;try{b=await board(lg);}catch{continue;}
+      for(const g of b.games||[]){
+        if(!g.home||!fav.some(n=>n===g.home.name||n===g.away.name))continue;
+        const k=lg+':'+g.id,now={h:g.home.score,a:g.away.score,s:g.state},prev=last[k];last[k]=now;
+        if(!prev)continue;
+        const line=(g.away.abbr||g.away.name)+' '+now.a+' - '+now.h+' '+(g.home.abbr||g.home.name);
+        if(prev.s==='pre'&&now.s==='in')toast(g.away.name+' at '+g.home.name+' has started.');
+        else if(prev.s!=='post'&&now.s==='post')toast('Final: '+line);
+        else if(now.s==='in'&&(prev.h!==now.h||prev.a!==now.a)){const who=Number(now.h)-Number(prev.h||0)>0?g.home:g.away;toast(who.name+' scored! '+line);}
+      }
+    }
+  }
+  window.goopSportsAlertTick=tick;
+  setTimeout(tick,4000);setInterval(tick,60000);
+})();
 })();
 
 
