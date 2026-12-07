@@ -976,7 +976,7 @@ html body .toast{background:var(--s3)!important;border:1px solid var(--line2)!im
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 ]]></style></head><body>
-<aside id="sideNavigation"><h2>Menu</h2><nav id="goopNav" aria-label="Goop navigation"><a href="" data-goop-section="home" aria-current="page"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z"/></svg><span>Home</span></a><a href="#games" data-goop-section="games"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 8h9A4.5 4.5 0 0 1 21 12.5v1A3.2 3.2 0 0 1 15.4 16L14 14.5h-4L8.600 16A3.200 3.200 0 0 1 3 13.500v-1A4.500 4.500 0 0 1 7.500 8Z"/><path d="M8 10.500v3M6.500 12h3"/><circle cx="15.500" cy="11.200" r=".7" fill="currentColor"/><circle cx="17.500" cy="13" r=".7" fill="currentColor"/></svg><span>Games</span></a><a href="#movies" data-goop-section="movies"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M7.500 5v14M16.500 5v14M3 10h4.500M3 14h4.500M16.500 10H21M16.500 14H21"/></svg><span>Movies</span></a><a href="#music" data-goop-section="music"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg><span>Music</span></a><a href="#manga" data-goop-section="manga"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg><span>Manga</span></a><a href="#sports" data-goop-section="sports"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 3 3 9.8 0 12.8M18.4 5.6c-3 3-3 9.8 0 12.8"/></svg><span>Sports</span></a><a href="#ai" data-goop-section="ai"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 3 1.900 5.100L18 10l-5.100 1.900L11 17l-1.900-5.100L4 10l5.100-1.900L11 3Z"/><path d="m18.500 15 .8 2.200 2.200.8-2.200.8-.8 2.200-.8-2.200-2.200-.8 2.200-.8.8-2.200Z"/></svg><span>AI</span></a><a href="#chat" data-goop-section="chat"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9.500L4 20.500V5Z"/></svg><span>Chat</span></a><a href="#settings" data-goop-section="settings"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Settings</span></a><a href="#credits" data-goop-section="credits"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg><span>Credits</span></a></nav></aside>
+<aside id="sideNavigation"><h2>Menu</h2><nav id="goopNav" aria-label="Goop navigation"><a href="" data-goop-section="home" aria-current="page"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z"/></svg><span>Home</span></a><a href="#games" data-goop-section="games"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 8h9A4.5 4.5 0 0 1 21 12.5v1A3.2 3.2 0 0 1 15.4 16L14 14.5h-4L8.600 16A3.200 3.200 0 0 1 3 13.500v-1A4.500 4.500 0 0 1 7.500 8Z"/><path d="M8 10.500v3M6.500 12h3"/><circle cx="15.500" cy="11.200" r=".7" fill="currentColor"/><circle cx="17.500" cy="13" r=".7" fill="currentColor"/></svg><span>Games</span></a><a href="#movies" data-goop-section="movies"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M7.500 5v14M16.500 5v14M3 10h4.500M3 14h4.500M16.500 10H21M16.500 14H21"/></svg><span>Movies</span></a><a href="#music" data-goop-section="music"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg><span>Music</span></a><a href="#manga" data-goop-section="manga"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg><span>Manga</span></a><a href="#sports" data-goop-section="sports"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 3 3 9.8 0 12.8M18.4 5.6c-3 3-3 9.8 0 12.8"/></svg><span>Sports</span></a><a href="#school" data-goop-section="school"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5Z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 8h7M9 11h5"/></svg><span>School</span></a><a href="#ai" data-goop-section="ai"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 3 1.900 5.100L18 10l-5.100 1.900L11 17l-1.900-5.100L4 10l5.100-1.900L11 3Z"/><path d="m18.500 15 .8 2.200 2.200.8-2.200.8-.8 2.200-.8-2.200-2.200-.8 2.200-.8.8-2.200Z"/></svg><span>AI</span></a><a href="#chat" data-goop-section="chat"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9.500L4 20.500V5Z"/></svg><span>Chat</span></a><a href="#settings" data-goop-section="settings"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Settings</span></a><a href="#credits" data-goop-section="credits"><svg xmlns="http://www.w3.org/2000/svg" class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg><span>Credits</span></a></nav></aside>
 <div id="tabStrip" aria-label="Open tabs"><span id="webTabButtons"></span><button type="button" id="newWebTab" aria-label="New browser tab">+ Tab</button></div><div id="webContent" hidden=""></div><div id="goopPage">
 <div id="homeScreen"><div id="goopBinaryRain" aria-hidden="true"><span class="goop-rain-column" style="--duration2:19.21s;--lag2:-6.36s;--x:0.804%;--duration:58.6s;--lag:-48.55s;--bright:0.47">1
 1
@@ -9378,7 +9378,7 @@ let homeController;
 (()=>{'use strict';
 const $=id=>root.querySelector("#"+id) || document.getElementById(id), defaults={engine:'https:\/\/lite.duckduckgo.com/lite/?q=',wisp:'wss://'+(()=>{try{return new URL(window.GOOP_BACKEND_URL).host}catch{return '136-64-187-203.sslip.io'}})()+'/goop-wisp/',customWisp:'',preferProxy:true,gameHost:'',moviesBase:'',musicBase:'',mangaBase:'',bloxBase:'',mangaSource:'mangadex',transport:'libcurl'};
 const sources={ugs:{label:'UGS',owner:'gmshelf',file:'ugs.json'},seraph:{label:'Seraph',owner:'gmshelf',file:'seraph.json'},truffled:{label:'Truffled',owner:'gmshelf',file:'truffled.json'},ckv:{label:'CKV',owner:'gmshelf',file:'ckv.json'},fourgames:{label:'4Games',owner:'electricxmaxx',repo:'mathassignments',file:'math.json'}};
-const cats=[['games','Games','',''],['movies','Movies','',''],['music','Music','',''],['manga','Manga','',''],['sports','Sports','',''],['ai','AI','',''],['chat','Chat','',''],['settings','Settings','',''],['credits','Credits','','']];
+const cats=[['games','Games','',''],['movies','Movies','',''],['music','Music','',''],['manga','Manga','',''],['sports','Sports','',''],['school','School','',''],['ai','AI','',''],['chat','Chat','',''],['settings','Settings','',''],['credits','Credits','','']];
 let settings={...defaults,...read('goop-settings',{})};
 // Goop's gateway moved from Render: carry saved settings over to the new Wisp address.
 if(/goop-gateway2\.onrender\.com|\/goop-wisp\/$/.test(settings.wisp||''))settings.wisp=defaults.wisp;
@@ -11438,6 +11438,7 @@ function startAI(){
   if(!window.goopAskAI)throw Error('Goop AI could not start.');
   return window.goopAskAI;
 }
+window.goopStartAI=startAI;
 function askAboutGame(g){
   const body=openDialog('Ask Goop AI about '+g.name),input=document.createElement('input');
   input.value='How do I play '+g.name+'? What are the controls?';input.setAttribute('aria-label','Question');
@@ -12935,20 +12936,20 @@ void prepareSaved();
 // real one takes over.
 const hiddenCopy = root.hasAttribute('data-goop-hidden-ai');
 if (!hiddenCopy && window.goopHiddenAI) { window.goopHiddenAI.stop(); window.goopHiddenAI = null; }
-async function askForChat(question, onText) {
+async function askForChat(question, onText, opts = {}) {
   if (job) throw Error('Goop AI is busy answering on the AI page. Try again when it finishes.');
   const controller = new AbortController();
   job = controller; controls(true);
   try {
     const model = selected();
     await load(model, controller.signal);
-    const messages = [{ role: 'system', content: 'You are Goop AI, answering a question in the Goop chat. Answer in at most four sentences.' },
+    const messages = [{ role: 'system', content: opts.system || 'You are Goop AI, answering a question in the Goop chat. Answer in at most four sentences.' },
       { role: 'user', content: question }];
     let text = '';
     if (runtime.kind === 'gpu') {
       let timer;
       const quiet = work => Promise.race([work, new Promise((_, fail) => { timer = setTimeout(() => fail(Error('The graphics chip stopped responding.')), 45000); })]).finally(() => clearTimeout(timer));
-      const reader = (await quiet(runtime.engine.chat.completions.create({ messages, stream: true, max_tokens: 200, temperature: 0.45 })))[Symbol.asyncIterator]();
+      const reader = (await quiet(runtime.engine.chat.completions.create({ messages, stream: true, max_tokens: opts.maxTokens || 200, temperature: 0.45 })))[Symbol.asyncIterator]();
       while (true) {
         const next = await quiet(reader.next());
         if (next.done) break;
@@ -12957,7 +12958,7 @@ async function askForChat(question, onText) {
       }
     } else {
       text = await runtime.createChatCompletion(messages, {
-        nPredict: 200, sampling: { temp: 0.45 }, useCache: true, abortSignal: controller.signal,
+        nPredict: opts.maxTokens || 200, sampling: { temp: 0.45 }, useCache: true, abortSignal: controller.signal,
         onNewToken: (_token, _piece, all) => onText?.(all)
       });
     }
@@ -15472,6 +15473,131 @@ const CREDITS=[
   ['Logo makers',['Crafted','Squishysquidburger']],
   ['OGs',['Femi','Haidee','Hops','Cheese','Arc1em','electricxmax','Marijuanakisses','Orxtz2','Ppkiwi','Weird child Noah']],
 ];
+/* ===== School: study timer (blocks Games until it ends), homework steps, flashcards and a boss screen ===== */
+const STUDY_KEY='goop-study';
+const studyState=()=>{try{const s=JSON.parse(localStorage.getItem(STUDY_KEY)||'null');return s&&s.until>Date.now()?s:null;}catch{return null;}};
+window.goopStudyState=studyState;
+// While study mode is on, Games stays closed.
+document.addEventListener('click',e=>{
+  const a=e.target.closest?.('[data-goop-section="games"],a[href="#games"]');if(!a)return;const s=studyState();if(!s)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  window.goopSportsToast?.('Study mode is on','Games open again in '+Math.ceil((s.until-Date.now())/60000)+' min. You can do it!');
+},true);
+addEventListener('hashchange',()=>{if(/^#games/.test(location.hash)&&studyState()){location.hash='#school';window.goopSportsToast?.('Study mode is on','Games are closed until your timer ends.');}});
+setInterval(()=>{try{const s=JSON.parse(localStorage.getItem(STUDY_KEY)||'null');if(s&&s.until<=Date.now()&&!s.paid){s.paid=true;localStorage.setItem(STUDY_KEY,JSON.stringify(s));
+  window.goopSportsToast?.('Study session done!','Nice work: '+s.minutes+' minutes. Games are open again.'+(s.minutes>=15?' +15 Goop coins in chat.':''));if(s.minutes>=15)window.goopEarn?.('study');
+  const log=JSON.parse(localStorage.getItem('goop-study-log')||'[]');log.unshift({day:new Date().toDateString(),minutes:s.minutes});localStorage.setItem('goop-study-log',JSON.stringify(log.slice(0,200)));window.dispatchEvent(new Event('goop-study-done'));}}catch{}},2000);
+// Boss screen: a plain, ordinary-looking document. Press Esc twice (or the boss key again) to come back.
+const BOSS_KEY='goop-boss-key';
+function bossScreen(){
+  if(document.getElementById('goopBoss'))return hideBoss();
+  const d=document.createElement('div');d.id='goopBoss';d.dataset.title=document.title;
+  d.innerHTML='<div class="bTop"><div class="bTitle"><b>Unit 4 Review Notes</b><small>Saved</small></div><div class="bMenu"><span>File</span><span>Edit</span><span>View</span><span>Insert</span><span>Format</span><span>Tools</span><span>Help</span></div></div>'
+    +'<div class="bTools"><span>100%</span><span>Normal text</span><span>Arial</span><span>11</span><b>B</b><i>I</i><u>U</u></div>'
+    +'<div class="bPage" contenteditable="true" spellcheck="false"><h1>Unit 4 Review: The Water Cycle</h1><p>The water cycle describes how water moves between the land, the oceans and the atmosphere. The main stages are evaporation, condensation, precipitation and collection.</p>'
+    +'<h2>1. Evaporation</h2><p>Heat from the sun turns liquid water from oceans, lakes and rivers into water vapour. Plants also release water vapour through their leaves, which is called transpiration.</p>'
+    +'<h2>2. Condensation</h2><p>As water vapour rises, it cools and condenses into tiny droplets that form clouds. This is why the air feels cooler at higher altitudes.</p>'
+    +'<h2>3. Precipitation</h2><p>When droplets in clouds combine and become heavy, they fall as rain, snow, sleet or hail.</p><h2>4. Collection</h2><p>Water collects in oceans, lakes, rivers and underground aquifers, and the cycle begins again.</p>'
+    +'<h2>Questions to review</h2><ol><li>What is the difference between evaporation and transpiration?</li><li>Why do clouds form at higher altitudes?</li><li>Name two places where water is stored underground.</li></ol></div>';
+  for(const dl of document.querySelectorAll('dialog[open]'))try{dl.close()}catch{}
+  document.body.append(d);document.title='Unit 4 Review Notes';
+  for(const m of document.querySelectorAll('video,audio'))try{if(!m.paused){m.pause();m.dataset.bossPaused='1';}}catch{}
+}
+function hideBoss(){const d=document.getElementById('goopBoss');if(!d)return;document.title=d.dataset.title||'Goop';d.remove();for(const m of document.querySelectorAll('[data-boss-paused]')){delete m.dataset.bossPaused;}}
+window.goopBossScreen=bossScreen;
+let lastEsc=0;
+document.addEventListener('keydown',e=>{
+  const key=(()=>{try{return localStorage.getItem(BOSS_KEY)||''}catch{return ''}})();
+  if(document.getElementById('goopBoss')){if(e.key==='Escape'){if(Date.now()-lastEsc<600)hideBoss();lastEsc=Date.now();}else if(key&&e.key===key&&!e.target.isContentEditable){e.preventDefault();hideBoss();}return;}
+  const t=e.target;if(!key||e.key!==key||e.ctrlKey||e.metaKey||e.altKey||t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;
+  e.preventDefault();bossScreen();
+},true);
+{const st=document.createElement('style');st.textContent='#goopBoss{position:fixed;inset:0;z-index:2147483600;background:#f1f3f4;color:#202124;font:14px Arial,Helvetica,sans-serif;display:flex;flex-direction:column;overflow:auto}'
+  +'#goopBoss .bTop{background:#fff;padding:8px 16px 0;border-bottom:1px solid #dadce0}#goopBoss .bTitle{display:flex;gap:12px;align-items:baseline}#goopBoss .bTitle b{font-size:18px;font-weight:400}#goopBoss .bTitle small{color:#5f6368}'
+  +'#goopBoss .bMenu{display:flex;gap:14px;padding:6px 0;color:#444}#goopBoss .bTools{display:flex;gap:16px;padding:6px 16px;background:#edf2fa;color:#444;border-radius:20px;margin:8px 16px}'
+  +'#goopBoss .bPage{background:#fff;width:min(816px,94vw);min-height:1000px;margin:12px auto 40px;padding:72px min(96px,6vw);box-sizing:border-box;box-shadow:0 1px 3px rgba(60,64,67,.3);outline:none;line-height:1.5;font-size:15px}'
+  +'#goopBoss h1{font-size:26px;font-weight:400}#goopBoss h2{font-size:18px;font-weight:700;margin-top:18px}';document.head.append(st);}
+
+if(!document.querySelector('template[data-screen="school"]')){const t=document.createElement('template');t.dataset.screen='school';document.body.append(t);}
+{const css=document.createElement('style');css.dataset.screen='school';css.media='not all';
+css.textContent='.school{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;max-width:900px;margin:0 auto;padding:8px 6px 48px}.school>*{min-width:0}.school h2{margin:0}.scTabs{display:flex;gap:6px;flex-wrap:wrap}.scTabs button[aria-pressed=true]{background:var(--accent,#2f6b45);color:#fff}'
+ +'.scBox{border:1px solid rgba(127,127,127,.3);border-radius:14px;padding:14px 16px;display:grid;gap:10px;background:rgba(127,127,127,.05)}.scBox textarea,.scBox input,.scBox select{width:100%;box-sizing:border-box;font:inherit;padding:8px;border-radius:8px}'
+ +'.scRow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.scClock{font-size:clamp(3rem,14vw,6rem);font-weight:800;font-variant-numeric:tabular-nums;text-align:center;line-height:1}.scMeta{opacity:.75;font-size:.9rem}'
+ +'.scAnswer{white-space:pre-wrap;line-height:1.55;background:rgba(127,127,127,.1);border-radius:10px;padding:10px 12px;min-height:2em}'
+ +'.fcCard{min-height:180px;display:grid;place-items:center;text-align:center;font-size:1.3rem;font-weight:700;border-radius:16px;border:2px solid rgba(127,127,127,.4);padding:20px;cursor:pointer;background:rgba(127,127,127,.08);user-select:none}.fcCard.back{background:rgba(47,107,69,.25)}'
+ +'.fcDecks{display:grid;gap:8px}.fcDeck{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid rgba(127,127,127,.25);border-radius:10px;padding:8px 10px}.fcDeck b{flex:1;min-width:120px}';
+document.head.append(css);}
+window.goopPrograms.school=function(root,signal){
+  const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e;};
+  const button=(l,f,c)=>{const b=el('button',l,c);b.type='button';b.onclick=f;return b;};
+  const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+  const box=el('div',null,'school');root.append(box);
+  let tab=read('goop-school-tab','study');let timer=0;signal.addEventListener('abort',()=>clearInterval(timer));
+  const tabs=el('div',null,'scTabs');const body=el('div');
+  for(const [id,name] of [['study','Study timer'],['homework','Homework helper'],['cards','Flashcards'],['boss','Boss screen']]){const b=button(name,()=>{tab=id;write('goop-school-tab',id);draw();});b.dataset.tab=id;tabs.append(b);}
+  box.append(el('h2','School'),el('p','Focus tools for homework and studying.','scMeta'),tabs,body);
+  const ask=async(prompt,out,opts)=>{out.textContent='Goop AI is thinking on this device… The first time, it downloads the model.';
+    try{const r=await window.goopStartAI()(prompt,t=>{out.textContent=t;},opts);out.textContent=r.text;return r.text;}catch(e){out.textContent='Goop AI could not answer: '+e.message;return '';}};
+  function study(){
+    const w=el('div',null,'scBox');const clock=el('div','25:00','scClock');const info=el('p','','scMeta');const presets=el('div',null,'scRow');
+    let minutes=read('goop-study-minutes',25);
+    const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+    const paint=()=>{const s=window.goopStudyState();clearInterval(timer);
+      if(s){clock.textContent=fmt(s.until-Date.now());info.textContent='Study mode is on. Games are closed until the timer ends. Stay focused!';go.textContent='Stop early (no coins)';
+        timer=setInterval(()=>{const x=window.goopStudyState();if(!x){paint();return;}clock.textContent=fmt(x.until-Date.now());},500);for(const b of presets.children)b.disabled=true;}
+      else{clock.textContent=fmt(minutes*60000);info.textContent='Pick a length and press Start. Games close while you study. Finish 15 minutes or more to earn 15 Goop coins (twice a day, signed in to chat).';go.textContent='Start studying';for(const b of presets.children){b.disabled=false;b.setAttribute('aria-pressed',String(Number(b.dataset.m)===minutes));}}};
+    for(const m of [15,25,45,60]){const b=button(m+' min',()=>{minutes=m;write('goop-study-minutes',m);paint();});b.dataset.m=m;presets.append(b);}
+    const go=button('Start studying',()=>{if(window.goopStudyState()){if(confirm('Stop studying early? You will not get coins for this session.')){write(STUDY_KEY,null);paint();}return;}
+      write(STUDY_KEY,{until:Date.now()+minutes*60000,minutes,started:Date.now()});paint();},'primary');
+    const log=read('goop-study-log',[]);const todayMin=log.filter(x=>x.day===new Date().toDateString()).reduce((a,x)=>a+x.minutes,0);const weekMin=log.slice(0,100).reduce((a,x)=>a+x.minutes,0);
+    w.append(presets,clock,el('div',null,'scRow'),info,el('p','Today: '+todayMin+' min studied · all time: '+weekMin+' min','scMeta'));w.children[2].append(go);
+    window.addEventListener('goop-study-done',paint,{signal});paint();return w;
+  }
+  function homework(){
+    const w=el('div',null,'scBox');const subject=el('select');for(const s of ['Math','Science','English','History','Other'])subject.add(new Option(s));
+    const q=el('textarea');q.rows=4;q.placeholder='Paste or type the problem, e.g. "Solve 3x + 7 = 22"';q.value=read('goop-homework-q','');q.oninput=()=>write('goop-homework-q',q.value);
+    const out=el('div','','scAnswer');
+    const steps=button('Show the steps',async()=>{const t=q.value.trim();if(!t){q.focus();return;}steps.disabled=true;
+      await ask('Subject: '+subject.value+'\nProblem: '+t,out,{system:'You are a patient tutor helping a student understand their homework. Explain how to solve the problem step by step as a numbered list. Say why each step works, in simple words. Give the final answer last, on its own line starting with "Answer:".',maxTokens:600});steps.disabled=false;},'primary');
+    const hint=button('Just give me a hint',async()=>{const t=q.value.trim();if(!t){q.focus();return;}hint.disabled=true;
+      await ask('Subject: '+subject.value+'\nProblem: '+t,out,{system:'You are a tutor. Give ONE short hint for the first step of this problem. Do not solve it and do not give the answer.',maxTokens:120});hint.disabled=false;});
+    w.append(el('label','Subject'),subject,q,el('div',null,'scRow'),out,el('small','Goop AI runs on this device and can make mistakes, especially with long math. Check each step yourself; the goal is to understand it.','scMeta'));w.children[3].append(steps,hint);return w;
+  }
+  function cards(){
+    const w=el('div',null,'scBox');let decks=read('goop-flashcards',{});const save=()=>write('goop-flashcards',decks);
+    const parse=text=>text.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^\s*(?:\d+[.)]\s*)?(.+?)\s+(?:-|–|—|:)\s+(.+)$/);return m?{f:m[1].trim(),b:m[2].trim(),box:0}:null;}).filter(Boolean);
+    const list=()=>{w.replaceChildren(el('h3','Your decks'));const d=el('div',null,'fcDecks');
+      for(const name of Object.keys(decks)){const row=el('div',null,'fcDeck');row.append(el('b',name),el('span',decks[name].cards.length+' cards','scMeta'),button('Study',()=>studyDeck(name),'primary'),button('Delete',()=>{if(confirm('Delete the deck "'+name+'"?')){delete decks[name];save();list();}}));d.append(row);}
+      if(!Object.keys(decks).length)d.append(el('p','No decks yet. Make one below: type your own cards, or paste notes and let Goop AI make them.','scMeta'));
+      const name=el('input');name.placeholder='Deck name, e.g. Spanish unit 3';name.maxLength=40;
+      const text=el('textarea');text.rows=6;text.placeholder='One card per line:\nmitochondria - the powerhouse of the cell\nphotosynthesis - how plants make food from light';
+      const made=el('div','','scAnswer');made.hidden=true;
+      const create=button('Make deck',()=>{const n=name.value.trim()||'Deck '+(Object.keys(decks).length+1);const c=parse(text.value);if(!c.length){made.hidden=false;made.textContent='Write each card as "front - back", one per line.';return;}decks[n]={cards:[...(decks[n]?.cards||[]),...c]};save();list();},'primary');
+      const ai=button('Make cards from my notes with AI',async()=>{const notes=text.value.trim();if(!notes){text.focus();return;}ai.disabled=true;made.hidden=false;
+        const out=await ask(notes,made,{system:'Turn the student’s notes into 8 flashcards. Write each card on its own line in exactly this form: term - definition. No numbering, no other text.',maxTokens:500});
+        ai.disabled=false;const c=parse(out);if(c.length){text.value=c.map(x=>x.f+' - '+x.b).join('\n');made.textContent='Goop AI made '+c.length+' cards. Check them, then press Make deck.';}});
+      w.append(d,el('h3','New deck'),name,text,el('div',null,'scRow'),made);w.lastChild.previousSibling.append(create,ai);};
+    function studyDeck(name){
+      const deck=decks[name];let order=[...deck.cards.keys()].sort((a,b)=>deck.cards[a].box-deck.cards[b].box||Math.random()-.5),i=0,flipped=false,right=0;
+      const card=el('div',null,'fcCard');const meta=el('p','','scMeta');const acts=el('div',null,'scRow');
+      const show=()=>{if(i>=order.length){w.replaceChildren(el('h3',name),el('p','Done! You knew '+right+' of '+order.length+'.'),button('Study again',()=>studyDeck(name),'primary'),button('Back to decks',list));return;}
+        const c=deck.cards[order[i]];card.textContent=flipped?c.b:c.f;card.classList.toggle('back',flipped);meta.textContent='Card '+(i+1)+' of '+order.length+' · tap the card to flip';
+        acts.replaceChildren(...(flipped?[button('Got it',()=>{c.box=Math.min(5,c.box+1);right++;save();i++;flipped=false;show();},'primary'),button('Again',()=>{c.box=0;save();order.push(order[i]);i++;flipped=false;show();})]:[button('Flip',()=>{flipped=true;show();},'primary')]));};
+      card.onclick=()=>{flipped=!flipped;show();};
+      w.replaceChildren(el('h3',name),meta,card,acts,button('Back to decks',list));show();
+    }
+    list();return w;
+  }
+  function boss(){
+    const w=el('div',null,'scBox');const key=el('input');key.maxLength=1;key.style.width='4em';key.value=read('goop-boss-key-v','')||(()=>{try{return localStorage.getItem(BOSS_KEY)||''}catch{return ''}})();
+    key.oninput=()=>{try{localStorage.setItem(BOSS_KEY,key.value)}catch{}};
+    const row=el('div',null,'scRow');row.append(el('span','Boss key:'),key,el('span','(leave empty to turn it off)','scMeta'));
+    w.append(el('p','The boss screen instantly covers Goop with a plain document full of school notes, pauses videos and changes the tab title. Press Esc twice, or the boss key again, to come back.'),row,button('Show the boss screen now',()=>bossScreen(),'primary'),
+      el('p','Different from the panic key in Settings, which leaves Goop for another website.','scMeta'));return w;
+  }
+  function draw(){for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.tab===tab));clearInterval(timer);body.replaceChildren(({study,homework,cards,boss}[tab]||study)());}
+  draw();
+};
 if(!document.querySelector('template[data-screen="credits"]')){const t=document.createElement('template');t.dataset.screen='credits';document.body.append(t);}
 const css=document.createElement('style');css.dataset.screen='credits';css.media='not all';
 css.textContent='.credits{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:18px;max-width:760px;margin:0 auto;padding:12px 8px 48px;text-align:center}.credits>*{min-width:0;max-width:100%}'
