@@ -12233,7 +12233,7 @@ async function checkMangaAlerts(){
 }
 setTimeout(()=>void checkMangaAlerts(),6000);
 // ---- What's new: a small card after Goop updates ----
-const WHATS_NEW={version:'2026-12-08',items:['A cleaner look: emojis are gone from menus, buttons and labels','New School screen: study timer, homework helper, flashcards and a boss screen (Esc twice to close)','Study mode hides games until your timer ends, and pays coins','New online games: Mancala, Dots and boxes, Draw and guess, and Mafia, plus Game roulette for party hosts','Game of the week, a speedrun timer on built-in games, and daily play streaks with coin bonuses','Sports pick\'em, game chat, score alerts, fantasy and sports trivia','Question of the day, voice rooms, coin gifts and tips, and a profile showcase in Chat','December advent calendar in the shop, plus a coin hunt','Share playlists with a code, and see what friends are watching or reading','Mark manga finished, keep a reading streak, and check which Goop links work on your network','Bigger text, dyslexia-friendly font and calm mode in Settings, plus offline mode','A suggestion box on the Credits page']};
+const WHATS_NEW={version:'2026-12-09',items:['New Community button on Home: a daily coin wheel, tournaments with brackets, trades with friends, a coin leaderboard, movie nights, Goop radio and manga reading lists','Write a chat message now and press Later to send it at a set time','Club owners can add their own emoji','Profile themes in the shop, and a Richest player badge each week','Light theme, and Auto to match your device','Panic key can cover the screen with a notes page and mute sound','Switch disguises every few minutes, open in about:blank by itself, or clear Goop when you close it','Play built-in games with an Xbox or PlayStation controller','Back up game saves to your account, install Goop as an app, and check which Goop servers work on your network','More achievements, a game of the day popup and a quick setup quiz','Turn read receipts off, or translate chat automatically']};
 function whatsNew(){
   let seen='';try{seen=localStorage.getItem('goop-whats-new')||'';localStorage.setItem('goop-whats-new',WHATS_NEW.version);}catch{return;}
   if(seen===WHATS_NEW.version)return;
@@ -12310,6 +12310,7 @@ window.goopRenderProfile=function(p,{bannerSrc,avatarSrc}={}){
   const h3=body.querySelector('h3');
   if(cos.color==='rainbow')h3.classList.add('rainbowName');else if(cos.color)h3.style.color=cos.color;
   if(cos.badge)h3.append(' '+cos.badge);
+  if(cos.theme){card.style.background=cos.theme;card.classList.add('pthemed');}
   card.append(banner,av,body);return card;
 };
 // Opening a profile link: /u/name on the Goop server, or #u/name anywhere else.
@@ -12607,7 +12608,7 @@ function drawToolStrip(){
   if($('toolStrip'))return;
   const strip=document.createElement('div');strip.className='toolStrip';strip.id='toolStrip';
   for(const [label,title,run] of [['Notes','Your scratch pad',openNotes],['Calculator','Quick maths',openCalculator],['Timer','Countdown or stopwatch',openTimer],
-    ['Spin','Spin the wheel for a game',spinWheel],['Achievements','What you have earned',openAchievements],['Your own link','Point your domain at Goop',openOwnDomain],
+    ['Community','Daily wheel, tournaments, trades, radio and more',openCommunity],['Spin','Spin the wheel for a game',spinWheel],['Achievements','What you have earned',openAchievements],['Your own link','Point your domain at Goop',openOwnDomain],
     ['Shortcuts','Keys for everything',shortcutHelp],['Listening party','Join a friend’s listening party',joinListeningPrompt],['Customize Home','Choose which rows show',customizeHome]]){
     const b=btn(label,run);b.title=title;strip.append(b);
   }
@@ -12808,6 +12809,13 @@ function buildMoreSettings(){
     if(hint){const p=document.createElement('p');p.className='muted';p.textContent=hint;g.append(p);}};
   check('Show the game of the day when I open Goop (once a day)','goop-gotd-popup','off');
   check('Use a game controller in built-in games','goop-gamepad','off','Works with Xbox, PlayStation and most USB or Bluetooth controllers. Games from the catalogs run in a locked frame, so they only get a controller if the game itself supports one.');
+  {const l=document.createElement('label');l.className='checkrow';const c=document.createElement('input');c.type='checkbox';try{c.checked=localStorage.getItem('goop-auto-translate')==='1'}catch{}
+   c.onchange=()=>{try{localStorage.setItem('goop-auto-translate',c.checked?'1':'')}catch{}if(c.checked&&!('Translator' in self))toast('Your browser does not have a built-in translator. Use Chrome 138 or newer; the Translate button still works.');};
+   l.append(c,' Translate chat messages in other languages automatically');g.append(l);const p=document.createElement('p');p.className='muted';p.textContent='Uses your browser’s built-in translator, on this device. Messages are not sent anywhere else.';g.append(p);}
+  {const l=document.createElement('label');l.className='checkrow';const c=document.createElement('input');c.type='checkbox';c.checked=true;c.id='goopReceipts';
+   const sync=()=>{if(!window.goopChatSignedIn?.()){c.disabled=true;return;}c.disabled=false;void window.goopChatApi('prefs').then(r=>{c.checked=r.receipts!=='off';}).catch(()=>{});};
+   c.onchange=async()=>{try{await window.goopChatApi('prefs',{receipts:c.checked?'on':'off'});toast(c.checked?'Read receipts are on.':'Read receipts are off. Others won’t see when you read, and you won’t see theirs.');}catch(e){toast(e.message);c.checked=!c.checked;}};
+   l.append(c,' Show “Seen by” read receipts in chat (needs Goop Chat sign-in)');g.append(l);sync();addEventListener('goop-chat-auth',()=>setTimeout(sync,500));}
   const inst=btn('Install Goop as an app',installGoop);inst.classList.add('goopInstallBtn');
   const row=document.createElement('div');row.className='inline';row.append(inst,btn('Set up Home for me',openSetupQuiz),btn('Is Goop working here?',openServerStatus));g.append(row);
   anchor.after(g);
@@ -12822,6 +12830,263 @@ function buildMoreSettings(){
 }
 setTimeout(buildMoreSettings,0);
 document.addEventListener('click',e=>{if(e.target.closest?.('[data-goop-section="settings"]'))setTimeout(buildMoreSettings,50);},true);
+/* ================= Community hub: wheel, tournaments, trades, coin leaders, movie nights, radio, reading lists, scheduled messages, save backups, analytics ================= */
+const chatApi=(p,d)=>window.goopChatApi?window.goopChatApi(p,d):Promise.reject(Error('Goop Chat is still loading. Try again in a moment.'));
+const signedIn=()=>!!window.goopChatSignedIn?.();
+const mk=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
+const when=t=>new Date(t).toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+function needAccount(body){
+  if(signedIn())return true;
+  body.append(mk('p','Sign in to Goop Chat to use this.','muted'),btn('Open Goop Chat',()=>{$('playerDialog').close();document.querySelector('#goopNav [data-goop-section="chat"]')?.click();}));
+  return false;
+}
+function hubBack(body){body.append(mk('hr'),btn('Back to Community',openCommunity));}
+function openCommunity(){
+  const body=openDialog('Community');
+  const grid=mk('div',null,'hubGrid');
+  for(const [label,hint,fn] of [['Daily wheel','Spin once a day for coins or a shop item',openWheel],['Tournaments','Brackets for online games, with coin prizes',openTournaments],
+    ['Trades','Swap shop items with friends',openTrades],['Coin leaderboard','Richest players and this week’s badge',openCoinBoard],['Movie nights','Upcoming watch parties, with reminders',openMovieNights],
+    ['Goop radio','One shared station, with requests',openRadio],['Reading lists','Manga lists you can share with a code',openReadingLists],['Scheduled messages','Chat messages waiting to send',openScheduled],
+    ['Game save backup','Keep built-in game progress on your account',openSaveBackup],['Staff analytics','Busiest hours and top games (staff only)',openAnalytics]]){
+    const b=btn(label,fn);b.title=hint;const cell=mk('div',null,'hubCell');cell.append(b,mk('small',hint,'muted'));grid.append(cell);
+  }
+  body.append(grid);
+}
+// ----- Daily wheel -----
+async function openWheel(){
+  const body=openDialog('Daily wheel');if(!needAccount(body))return;
+  let w;try{w=await chatApi('wheel');}catch(e){body.append(mk('p','Could not load: '+e.message));return;}
+  const c=mk('canvas',null,'wheel');c.width=c.height=300;const ctx=c.getContext('2d');const out=mk('p',null,'wheelWinner');
+  const colors=['#2f8f4e','#1d6b52','#05628a','#3b2a7a','#a37f1a','#7a2b2b','#c2410c'];let angle=0;const n=w.segments.length,seg=2*Math.PI/n;
+  const draw=()=>{ctx.clearRect(0,0,300,300);w.segments.forEach((s,i)=>{ctx.beginPath();ctx.moveTo(150,150);ctx.arc(150,150,140,angle+i*seg,angle+(i+1)*seg);ctx.fillStyle=colors[i%colors.length];ctx.fill();
+    ctx.save();ctx.translate(150,150);ctx.rotate(angle+(i+.5)*seg);ctx.fillStyle='#fff';ctx.font='bold 13px Lexend,system-ui';ctx.textAlign='right';ctx.fillText(s,130,5);ctx.restore();});
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(280,140);ctx.lineTo(300,150);ctx.lineTo(280,160);ctx.fill();};
+  draw();
+  const prizeText=p=>p?.item?'You won the '+p.name+'! It is in your shop items.':'You won '+p.coins+' coins!';
+  const spin=btn('Spin!',async()=>{
+    spin.disabled=true;let r;try{r=await chatApi('wheel',{});}catch(e){out.textContent=e.message;return;}
+    // Land the chosen segment under the pointer on the right (angle 0).
+    const target=-((r.index+.5)*seg),from=angle,total=(6*2*Math.PI)+(((target-from)%(2*Math.PI))+2*Math.PI)%(2*Math.PI),start=performance.now();
+    const step=t=>{const k=Math.min(1,(t-start)/3200),e=1-Math.pow(1-k,3);angle=from+total*e;draw();if(k<1)return requestAnimationFrame(step);out.textContent=prizeText(r.prize);toast(prizeText(r.prize));};
+    requestAnimationFrame(step);});
+  spin.classList.add('primary');
+  if(w.spunToday){spin.disabled=true;out.textContent='Already spun today: '+prizeText(w.prize).replace('You won','you won')+' Next spin '+when(w.nextAt)+'.';}
+  body.append(mk('p','One free spin a day. Prizes go straight to your coins or shop items.','muted'),c,spin,out);hubBack(body);
+}
+// ----- Tournaments -----
+async function openTournaments(){
+  const body=openDialog('Tournaments');if(!needAccount(body))return;
+  let r;try{r=await chatApi('tournaments');}catch(e){body.append(mk('p','Could not load: '+e.message));return;}
+  const name=id=>r.names[id]?.label||'Someone';
+  const act=async(path,data)=>{try{const x=await chatApi(path,data);if(x.pending)toast('Sent. Your opponent (or the host) needs to agree.');await openTournaments();}catch(e){toast(e.message);}};
+  body.append(mk('p','Play your matches in Games → online games (invite your opponent), then report who won here. The winner gets '+r.prize[0]+' coins and second place '+r.prize[1]+' when 4 or more play.','muted'));
+  if(!r.tournaments.length)body.append(mk('p','No tournaments right now. Start one below!','muted'));
+  for(const t of r.tournaments){
+    const card=mk('div',null,'tCard');card.append(mk('h3',t.name),mk('p',t.gameLabel+' · hosted by '+t.host+' · '+t.players.length+'/'+t.size+' players · '+(t.status==='open'?'signing up':t.status==='running'?'in progress':'finished'+(t.winner?': '+t.winner+' won':'')),'muted'));
+    const acts=mk('div',null,'inline');
+    if(t.status==='open'){
+      if(!t.joined)acts.append(btn('Join',()=>act('tournament-join',{id:t.id})));else if(!t.mine)acts.append(btn('Leave',()=>act('tournament-join',{id:t.id,leave:true})));
+      if(t.canManage)acts.append(btn('Start now',()=>act('tournament-start',{id:t.id})),btn('Delete',()=>{if(confirm('Delete '+t.name+'?'))void act('tournament-delete',{id:t.id});}));
+      card.append(mk('p','Players: '+t.players.map(p=>p.label).join(', ')));
+    }
+    if(t.bracket){
+      const br=mk('div',null,'bracket');
+      t.bracket.forEach((round,ri)=>{const col=mk('div',null,'bRound');col.append(mk('strong',ri===t.bracket.length-1?'Final':'Round '+(ri+1)));
+        round.forEach((m,mi)=>{const box=mk('div',null,'bMatch'+(m.w?' done':''));
+          const line=(p)=>{const s=mk('div',p?name(p):(m.a||m.b)&&ri===0?'(bye)':'…',p&&m.w===p?'bWin':'');return s;};
+          box.append(line(m.a),line(m.b));
+          if(m.claim)box.append(mk('small',name(m.claim)+' says they won','muted'));
+          const mine=m.a===r.me||m.b===r.me;
+          if(t.status==='running'&&m.a&&m.b&&!m.w&&(mine||t.canManage))for(const p of [m.a,m.b])box.append(btn(name(p)+' won',()=>act('tournament-report',{id:t.id,round:ri,match:mi,winner:p})));
+          col.append(box);});
+        br.append(col);});
+      card.append(br);
+    }
+    card.append(acts);body.append(card);
+  }
+  body.append(mk('h3','Start a tournament'));
+  const f=mk('div',null,'tForm');const nm=mk('input',null,'field');nm.placeholder='Name, like Friday chess cup';nm.maxLength=40;
+  const game=mk('select',null,'field');for(const [k,v] of Object.entries(r.games))game.add(new Option(v,k));
+  const size=mk('select',null,'field');for(const s of [4,8,16])size.add(new Option(s+' players',s));
+  f.append(nm,game,size,btn('Create',()=>act('tournament-create',{name:nm.value.trim(),game:game.value,size:Number(size.value)})));body.append(f);hubBack(body);
+}
+// ----- Trades -----
+async function openTrades(){
+  const body=openDialog('Trades');if(!needAccount(body))return;
+  let r,w;try{[r,w]=await Promise.all([chatApi('trades'),chatApi('wallet')]);}catch(e){body.append(mk('p','Could not load: '+e.message));return;}
+  const act=async(data)=>{try{await chatApi('trade-answer',data);await openTrades();}catch(e){toast(e.message);}};
+  const desc=t=>t.give.name+(t.want?' for your '+t.want.name:'')+(t.coins?' + '+t.coins+' coins':'');
+  body.append(mk('h3','Offers for you'));
+  const open=r.incoming.filter(t=>t.status==='open');if(!open.length)body.append(mk('p','None right now.','muted'));
+  for(const t of open){const row=mk('div',null,'tradeRow');row.append(mk('span',t.label+' offers '+desc(t)),btn('Accept',()=>act({id:t.id,accept:true})),btn('Decline',()=>act({id:t.id,accept:false})));body.append(row);}
+  body.append(mk('h3','Your offers'));
+  if(!r.outgoing.length)body.append(mk('p','None yet.','muted'));
+  for(const t of r.outgoing){const row=mk('div',null,'tradeRow');row.append(mk('span','To '+t.label+': '+t.give.name+(t.want?' for their '+t.want.name:'')+(t.coins?' + '+t.coins+' coins':'')+' · '+t.status));if(t.status==='open')row.append(btn('Cancel',()=>act({id:t.id,cancel:true})));body.append(row);}
+  body.append(mk('h3','Make an offer'));
+  const mineItems=w.items.filter(i=>i.owned&&!i.level);
+  if(!mineItems.length){body.append(mk('p','Buy something in the shop first. Level rewards can’t be traded.','muted'));hubBack(body);return;}
+  const f=mk('div',null,'tForm');const to=mk('input',null,'field');to.placeholder='Friend’s username';
+  const give=mk('select',null,'field');for(const i of mineItems)give.add(new Option('Give: '+i.name,i.id));
+  const want=mk('select',null,'field');want.add(new Option('Ask for nothing back',''));for(const i of w.items.filter(i=>!i.level&&!i.owned))want.add(new Option('Ask for: '+i.name,i.id));
+  const coins=mk('input',null,'field');coins.type='number';coins.min='0';coins.max='1000';coins.value='0';coins.title='Coins you add';
+  f.append(to,give,want,coins,btn('Send offer',async()=>{try{await chatApi('trade-offer',{to:to.value.trim(),give:give.value,want:want.value||undefined,coins:Number(coins.value)||0});toast('Offer sent.');await openTrades();}catch(e){toast(e.message);}}));
+  body.append(f,mk('p','You can only trade with friends. Offers last a week.','muted'));hubBack(body);
+}
+// ----- Coin leaderboard -----
+async function openCoinBoard(){
+  const body=openDialog('Coin leaderboard');if(!needAccount(body))return;
+  let r;try{r=await chatApi('coin-leaderboard');}catch(e){body.append(mk('p','Could not load: '+e.message));return;}
+  if(r.richest)body.append(mk('p','Richest player this week: '+r.richest+' (they get a badge on their profile)'));
+  const ol=mk('ol',null,'coinBoard');for(const x of r.top)ol.append(mk('li',x.label+' · '+x.coins+' coins'));body.append(ol);
+  body.append(mk('p','You: '+r.me.coins+' coins, #'+r.me.rank,'muted'));hubBack(body);
+}
+// ----- Movie nights -----
+async function openMovieNights(){
+  const body=openDialog('Movie nights');if(!needAccount(body))return;
+  let r;try{r=await chatApi('movie-nights');}catch(e){body.append(mk('p','Could not load: '+e.message));return;}
+  if(!r.nights.length)body.append(mk('p','No movie nights scheduled yet.','muted'));
+  for(const n of r.nights){
+    const card=mk('div',null,'tCard');card.append(mk('h3',n.title),mk('p',when(n.starts)+' · hosted by '+n.host+' · '+n.going+' going','muted'));
+    if(n.details)card.append(mk('p',n.details));if(n.link)card.append(mk('p','Watching: '+n.link));
+    const acts=mk('div',null,'inline');
+    acts.append(btn(n.mine?'Not going':'I’m going (remind me)',async()=>{try{const x=await chatApi('movie-night-rsvp',{event:n.id,going:!n.mine});if(x.reminder)toast('You will get a reminder 10 minutes before.');await openMovieNights();}catch(e){toast(e.message);}}));
+    acts.append(btn('Open Movies',()=>{$('playerDialog').close();document.querySelector('#goopNav [data-goop-section="movies"]')?.click();}));
+    if(r.canCreate)acts.append(btn('Remove',async()=>{if(!confirm('Remove this movie night?'))return;try{await chatApi('movie-night',{remove:n.id});await openMovieNights();}catch(e){toast(e.message);}}));
+    card.append(acts);body.append(card);
+  }
+  if(r.canCreate){
+    body.append(mk('h3','Schedule a movie night'));const f=mk('div',null,'tForm');
+    const title=mk('input',null,'field');title.placeholder='Movie or show';title.maxLength=80;const at=mk('input',null,'field');at.type='datetime-local';
+    const details=mk('input',null,'field');details.placeholder='Details (optional)';details.maxLength=400;const link=mk('input',null,'field');link.placeholder='Watch party code or title (optional)';link.maxLength=120;
+    f.append(title,at,details,link,btn('Schedule',async()=>{try{await chatApi('movie-night',{title:title.value.trim(),starts:new Date(at.value).getTime(),details:details.value.trim()||undefined,link:link.value.trim()||undefined});await openMovieNights();}catch(e){toast(e.message);}}));
+    body.append(f);
+  }
+  hubBack(body);
+}
+// ----- Goop radio: everyone hears the same song at the same time in Goop Music -----
+let radioTimer=0,radioSong='';
+function stopRadio(){clearInterval(radioTimer);radioTimer=0;radioSong='';}
+async function radioSync(){
+  if(radioSong&&!document.getElementById('goopMusicOverlay')){stopRadio();return;}
+  let r;try{r=await chatApi('radio');}catch{return;}
+  if(!r.now){if(radioSong){stopRadio();toast('The radio queue is empty. Request a song!');}return;}
+  const offset=(Date.now()-r.now.startedAt)/1000;
+  if(r.now.id!==radioSong){
+    radioSong=r.now.id;
+    try{goopListen&&stopListening();}catch{}
+    await goopOpenMusic({id:r.now.videoId,title:r.now.title,artist:r.now.artist});
+    toast('Goop radio: '+r.now.title+(r.now.byLabel?' (requested by '+r.now.byLabel+')':''));return;
+  }
+  const p=goopYouTubePlayer;if(!p?.getCurrentTime)return;
+  const len=p.getDuration?.();if(len>0&&!r.now.duration)void chatApi('radio-duration',{id:r.now.id,duration:len}).catch(()=>{});
+  if(offset>0&&Math.abs((p.getCurrentTime()||0)-offset)>4)p.seekTo(offset,true);
+  if(p.getPlayerState?.()!==1&&offset>0)p.playVideo?.();
+}
+async function openRadio(){
+  const body=openDialog('Goop radio');if(!needAccount(body))return;
+  let r;try{r=await chatApi('radio');}catch(e){body.append(mk('p','Could not load: '+e.message));return;}
+  body.append(mk('p','One station for everyone. Songs play from YouTube in Goop Music, in sync for all listeners.','muted'));
+  if(r.now){body.append(mk('h3','Now playing: '+r.now.title+(r.now.artist?' by '+r.now.artist:'')),mk('p','Requested by '+(r.now.byLabel||'someone'),'muted'));}
+  else body.append(mk('h3','The radio is quiet. Request the first song!'));
+  const acts=mk('div',null,'inline');
+  if(r.now)acts.append(btn(radioTimer?'Stop listening':'Listen',()=>{if(radioTimer){stopRadio();toast('Stopped listening to the radio.');void openRadio();return;}$('playerDialog').close();radioSong='';radioTimer=setInterval(()=>void radioSync(),5000);void radioSync();}),
+    btn('Vote to skip',async()=>{try{const x=await chatApi('radio-skip',{id:r.now.id});toast(x.now?.id!==r.now.id?'Skipped.':'Vote counted ('+(x.skipVotes||1)+' of 3).');await openRadio();}catch(e){toast(e.message);}}));
+  const now=window.goopMusicNow;
+  acts.append(btn(now?.videoId?'Request “'+String(now.title||'this song').slice(0,40)+'”':'Request a song',async()=>{
+    const m=window.goopMusicNow;if(!m?.videoId){toast('Play a song in Goop Music first, then come back and request it.');return;}
+    try{await chatApi('radio-request',{videoId:m.videoId,title:m.title,artist:m.artist});toast('Requested!');await openRadio();}catch(e){toast(e.message);}}));
+  body.append(acts);
+  if(r.queue.length){body.append(mk('h4','Up next'));const ol=mk('ol');for(const q of r.queue)ol.append(mk('li',q.title+(q.artist?' by '+q.artist:'')+' · '+(q.byLabel||'')));body.append(ol);}
+  if(r.history.length){body.append(mk('h4','Recently played'));const ul=mk('ul');for(const q of r.history.slice(0,5))ul.append(mk('li',q.title+(q.artist?' by '+q.artist:'')));body.append(ul);}
+  hubBack(body);
+}
+// ----- Manga reading lists (kept on this device; share one with a code) -----
+const LISTS_KEY='goop-manga-lists';
+const readLists=()=>{const l=readJSON(LISTS_KEY,{lists:[]});return Array.isArray(l.lists)?l.lists:[];};
+const saveLists=lists=>writeJSON(LISTS_KEY,{lists});
+async function openReadingLists(){
+  const body=openDialog('Reading lists');const lists=readLists();
+  const follow=Object.values(readJSON('goop-manga-follow',{})).filter(f=>f&&f.id&&f.title);
+  body.append(mk('p','Make lists of manga to read, and share them with a code.','muted'));
+  lists.forEach((l,li)=>{
+    const card=mk('div',null,'tCard');card.append(mk('h3',l.name+' ('+l.items.length+')'));
+    const ul=mk('ul',null,'readList');for(const [ii,m] of l.items.entries()){const li2=mk('li');li2.append(btn(m.title,()=>{$('playerDialog').close();void goopOpenManga({id:m.id,title:m.title});}),btn('Remove',()=>{l.items.splice(ii,1);saveLists(lists);void openReadingLists();}));ul.append(li2);}
+    card.append(ul);
+    const addSel=mk('select',null,'field');addSel.add(new Option(follow.length?'Add a manga you follow…':'Follow manga in Manga to add them here',''));
+    for(const f of follow)if(!l.items.some(x=>String(x.id)===String(f.id)))addSel.add(new Option(f.title,String(f.id)));
+    addSel.onchange=()=>{const f=follow.find(x=>String(x.id)===addSel.value);if(!f)return;l.items.push({id:f.id,title:f.title});saveLists(lists);void openReadingLists();};
+    const acts=mk('div',null,'inline');
+    acts.append(btn('Share',async()=>{if(!signedIn()){toast('Sign in to Goop Chat to share lists.');return;}if(!l.items.length){toast('Add some manga first.');return;}
+      try{const r=await chatApi('manga-list-share',{name:l.name,items:l.items});try{await navigator.clipboard.writeText(r.code);}catch{}toast('Share code: '+r.code+' (copied)');}catch(e){toast(e.message);}}),
+      btn('Delete list',()=>{if(confirm('Delete '+l.name+'?')){lists.splice(li,1);saveLists(lists);void openReadingLists();}}));
+    card.append(addSel,acts);body.append(card);
+  });
+  const f=mk('div',null,'tForm');const nm=mk('input',null,'field');nm.placeholder='New list name';nm.maxLength=40;
+  f.append(nm,btn('Create list',()=>{const n=nm.value.trim();if(!n)return;lists.push({name:n,items:[]});saveLists(lists);void openReadingLists();}));
+  const code=mk('input',null,'field');code.placeholder='Share code from a friend';code.maxLength=8;
+  f.append(code,btn('Open code',async()=>{try{const r=await fetch(playsBase()+'/api/manga-list/'+encodeURIComponent(code.value.trim().toLowerCase()),{signal:AbortSignal.timeout(15000)});const d=await r.json();if(!r.ok)throw Error(d.error||'HTTP '+r.status);
+    lists.push({name:d.name+' (from '+d.by+')',items:d.items.map(x=>({id:x.id,title:x.title}))});saveLists(lists);toast('Added '+d.name+'.');void openReadingLists();}catch(e){toast(e.message);}}));
+  body.append(f);hubBack(body);
+}
+// ----- Scheduled messages -----
+async function openScheduled(){
+  const body=openDialog('Scheduled messages');if(!needAccount(body))return;
+  let r;try{r=await chatApi('scheduled');}catch(e){body.append(mk('p','Could not load: '+e.message));return;}
+  body.append(mk('p','Write a message in Chat and press Later to schedule it. Goop sends it for you, even if you close Goop.','muted'));
+  if(!r.scheduled.length)body.append(mk('p','Nothing scheduled.','muted'));
+  for(const s of r.scheduled){const row=mk('div',null,'tradeRow');row.append(mk('span',when(s.at)+' · '+s.where+': '+s.text.slice(0,120)),btn('Cancel',async()=>{try{await chatApi('schedule-cancel',{id:s.id});await openScheduled();}catch(e){toast(e.message);}}));body.append(row);}
+  hubBack(body);
+}
+// ----- Game save backup: built-in games and Goop settings, kept on your account -----
+const NO_BACKUP=/^goop-(gateway|clear-close|blank|panic|cloak|earn-pending|login-coins|gotd-seen|offline-off)/;
+async function openSaveBackup(){
+  const body=openDialog('Game save backup');if(!needAccount(body))return;
+  body.append(mk('p','Saves progress from Goop’s built-in games (like 2048, Goop Word, Sudoku and streaks), plus your favorites, achievements and settings, to your Goop account. Restore it on another computer.','muted'),
+    mk('p','Games from the catalogs run in a locked frame and keep their own saves, so Goop can’t back those up.','muted'));
+  const info=mk('p');body.append(info);
+  try{const r=await chatApi('save-backup');info.textContent=r.data?'Last backup: '+when(r.time):'No backup yet.';}catch(e){info.textContent='Could not check: '+e.message;}
+  const acts=mk('div',null,'inline');
+  acts.append(btn('Back up now',async()=>{
+    const data={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&!NO_BACKUP.test(k))data[k]=localStorage.getItem(k);}}catch{}
+    try{const r=await chatApi('save-backup',{data:JSON.stringify(data)});info.textContent='Backed up '+Object.keys(data).length+' items · '+when(r.time);toast('Backup saved.');}catch(e){toast(e.message);}}),
+    btn('Restore from backup',async()=>{
+      try{const r=await chatApi('save-backup');if(!r.data){toast('No backup yet.');return;}
+        if(!confirm('Replace this computer’s game saves and settings with your backup from '+when(r.time)+'?'))return;
+        const data=JSON.parse(r.data);for(const [k,v] of Object.entries(data))if(typeof v==='string'&&!NO_BACKUP.test(k))try{localStorage.setItem(k,v);}catch{}
+        toast('Restored. Reloading…');setTimeout(()=>location.reload(),800);}catch(e){toast(e.message);}}));
+  body.append(acts);hubBack(body);
+}
+// ----- Staff analytics -----
+async function openAnalytics(){
+  const body=openDialog('Staff analytics');if(!needAccount(body))return;
+  let r;try{r=await chatApi('analytics');}catch(e){body.append(mk('p',e.status===403?'Only staff can see analytics. Staff: open Chat with your staff key first.':'Could not load: '+e.message));hubBack(body);return;}
+  body.append(mk('p',r.members+' members · '+r.activeToday+' chatted today · '+r.activeWeek+' this week','muted'));
+  // Busiest hours (this week), shown in your local time.
+  const offset=-new Date().getTimezoneOffset()/60;
+  const hours=Array.from({length:24},(_,h)=>{const src=r.hours[((h-offset)%24+24)%24];return {h,v:src.msgs+src.plays,msgs:src.msgs,plays:src.plays};});
+  const max=Math.max(1,...hours.map(x=>x.v));
+  body.append(mk('h3','Busiest hours (last 7 days, your time)'));
+  const chart=mk('div',null,'aChart');for(const x of hours){const col=mk('div',null,'aCol');const bar=mk('span');bar.style.height=Math.round(100*x.v/max)+'%';col.title=x.h+':00 · '+x.msgs+' messages, '+x.plays+' games';col.append(bar,mk('small',x.h%6===0?String(x.h):''));chart.append(col);}
+  body.append(chart);
+  body.append(mk('h3','Each day (last 14 days)'));
+  const tbl=mk('table',null,'aTable');const hd=mk('tr');for(const h of ['Day','Messages','Games played','New members'])hd.append(mk('th',h));tbl.append(hd);
+  for(const d of [...r.days].reverse()){const tr=mk('tr');for(const v of [d.date,d.msgs,d.plays,d.joins])tr.append(mk('td',String(v)));tbl.append(tr);}
+  body.append(tbl);
+  if(r.topGames.length){body.append(mk('h3','Most played this week'));const ol=mk('ol');for(const g of r.topGames)ol.append(mk('li',g.name+' ('+(sources[g.source]?.label||g.source)+') · '+g.plays));body.append(ol);}
+  body.append(mk('p','Only totals are counted. Nothing here identifies anyone.','muted'));hubBack(body);
+}
+window.goopOpenCommunity=openCommunity;
+{
+  const st=document.createElement('style');
+  st.textContent='.hubGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:8px 0}.hubCell{display:grid;gap:4px;border:1px solid var(--line,#2a3a30);border-radius:10px;padding:10px}.hubCell .btn{justify-self:start}'
+   +'.tCard{border:1px solid var(--line,#2a3a30);border-radius:10px;padding:10px 12px;margin:8px 0}.tCard h3{margin:0 0 4px;font-size:1rem}.tForm{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));align-items:center;margin:8px 0}'
+   +'.bracket{display:flex;gap:10px;overflow-x:auto;padding:6px 0}.bRound{display:grid;gap:8px;align-content:center;min-width:150px}.bMatch{border:1px solid var(--line2,#3a4a40);border-radius:8px;padding:6px;display:grid;gap:3px}.bMatch.done{opacity:.85}.bWin{font-weight:700;color:#6ee7b7}.bMatch .btn{padding:2px 8px;font-size:.8rem}'
+   +'.tradeRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line,#2a3a30);padding:6px 0}.coinBoard li{margin:3px 0}.readList li{display:flex;gap:6px;align-items:center;margin:3px 0}'
+   +'.aChart{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;height:120px;align-items:end;margin:6px 0}.aCol{display:grid;grid-template-rows:1fr auto;height:100%;align-items:end}.aCol span{display:block;background:var(--accent,#86efac);border-radius:3px 3px 0 0;min-height:2px}.aCol small{font-size:.65rem;text-align:center}'
+   +'.pthemed{color:#fff}.pthemed .psub,.pthemed .psection p,.pthemed .pplaying{color:#e5e7eb}'
+   +'.aTable{border-collapse:collapse;width:100%}.aTable th,.aTable td{border-bottom:1px solid var(--line,#2a3a30);padding:4px 6px;text-align:left;font-size:.88rem}';
+  document.head.append(st);
+}
 
 setupHomeLayout();
 
@@ -13661,6 +13926,7 @@ async function refreshMessages(){
       if(!$('compose').hidden)row.append(button('Reply',()=>startReply(room,m)));
       if(replyCounts[m.id])row.append(button(''+replyCounts[m.id]+(replyCounts[m.id]===1?' reply':' replies'),()=>openThread(m)));
       if(m.text&&m.uid!==user.id)row.append(button('Translate',()=>translateMessage(row,m.text)));
+      if(m.text&&m.uid!==user.id&&autoTranslateOn())void autoTranslate(row,m);
       row.append(button(isSaved(m.id)?'Saved ✓':'Save',()=>{toggleSaved(room,m);messageKey='';void refreshMessages();}));
       if(m.uid===user.id && !m.invite && Date.now()-m.time<5*60000)row.append(button('Edit',()=>editMessage(room,m)));
       if(m.tips)row.append(node('span',m.tips+' coin'+(m.tips===1?'':'s')+' tipped','tipCount'));
@@ -13736,6 +14002,20 @@ const pictureButton=node('button','Image','composeTool');pictureButton.type='but
 const picturePicker=node('input');picturePicker.type='file';picturePicker.accept='image/png,image/jpeg,image/webp,image/gif';picturePicker.hidden=true;
 $('compose').insertBefore(emojiButton,$('send'));$('compose').insertBefore(pictureButton,$('send'));$('compose').append(picturePicker);
 $('bottom').append(emojiBox);
+// Later: write a message now and the server sends it at the time you pick.
+const laterButton=node('button','Later','composeTool');laterButton.type='button';laterButton.title='Send this message later';laterButton.setAttribute('aria-label','Send this message later');
+laterButton.onclick=async()=>{
+  const text=$('text').value.trim();
+  if(!selection||selection.type==='voice'){feedback('Open a channel or DM first.');return;}
+  if(!text||text.startsWith('/')){feedback('Write the message first, then press Later.');return;}
+  const answer=prompt('Send it when? Type minutes from now (like 30) or a time today (like 15:45).','30');if(!answer)return;
+  let at;const hm=answer.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if(hm){const d=new Date();d.setHours(+hm[1],+hm[2],0,0);if(d.getTime()<=Date.now())d.setDate(d.getDate()+1);at=d.getTime();}
+  else{const mins=Number(answer);if(!Number.isFinite(mins)||mins<1){feedback('Type a number of minutes, or a time like 15:45.');return;}at=Date.now()+mins*60000;}
+  try{await api('schedule-message',{room:selection.id,text,at});$('text').value='';feedback('Scheduled for '+new Date(at).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'})+'. Cancel it in Community, Scheduled messages.');}
+  catch(e){feedback(e.message);}
+};
+$('compose').insertBefore(laterButton,$('send'));
 function syncComposeTools(){pictureButton.hidden=!(home?.myPerms||[]).includes('images');}
 // ---------- Ask Goop AI from chat ----------
 // The answer is written on this device by Goop AI and posted as one message with the question.
@@ -13850,7 +14130,7 @@ async function summarize(){
   for(const [label,title,run] of [['Pins','Pinned messages',()=>showPins().catch(e=>feedback(e.message))],['Search','Search this channel',searchMessages],['Summary','Summarize recent messages with Goop AI',()=>summarize()]]){
     const b=button(label,run);b.title=title;b.setAttribute('aria-label',title);tools.append(b);
   }
-  for(const [label,title,run,id] of [['Commands','Chat commands',()=>showCommands()],['Saved','Saved messages',()=>showSaved()],['Friends','Friends',()=>showFriends().catch(e=>feedback(e.message))],['Ranks','Chat leaderboard',()=>showLeaderboard().catch(e=>feedback(e.message))],['Shop','Goop coins and shop',()=>showShop().catch(e=>feedback(e.message))],['Clubs','Clubs',()=>showClubs().catch(e=>feedback(e.message))],['Staff','Staff dashboard',()=>staffDashboard().catch(e=>feedback(e.message)),'goopDashBtn']]){
+  for(const [label,title,run,id] of [['Commands','Chat commands',()=>showCommands()],['Saved','Saved messages',()=>showSaved()],['Friends','Friends',()=>showFriends().catch(e=>feedback(e.message))],['Ranks','Chat leaderboard',()=>showLeaderboard().catch(e=>feedback(e.message))],['Shop','Goop coins and shop',()=>showShop().catch(e=>feedback(e.message))],['Clubs','Clubs',()=>showClubs().catch(e=>feedback(e.message))],['Community','Wheel, tournaments, trades, radio and more',()=>{$('tools').close();window.goopOpenCommunity?.();}],['Staff','Staff dashboard',()=>staffDashboard().catch(e=>feedback(e.message)),'goopDashBtn']]){
     const b=button(label,run);b.title=title;b.setAttribute('aria-label',title);if(id){b.id=id;b.hidden=true;}tools.append(b);
   }
   $('room').parentElement.insertBefore(tools,$('connection'));
@@ -14017,6 +14297,13 @@ async function openClub(id){
   if(c.isOwner||can('kick'))acts.append(button('Delete club',async()=>{if(!confirm('Delete '+c.name+' and all its posts?'))return;await api('club-delete',{club:id});await showClubs();}));
   acts.append(button('All clubs',()=>showClubs().catch(e=>feedback(e.message))));
   wrap.append(acts);
+  if(c.isOwner){
+    const box=node('div',undefined,'clubEmoji');box.append(node('h4','Club emoji'));wrap.append(box);
+    void api('club-emoji/'+encodeURIComponent(id)).then(r=>{const p=node('p');for(const n of r.emojis){p.append(richText(':'+n+':').firstChild||'',' ',button('Remove '+n,async()=>{await api('club-emoji',{club:id,name:n.split('_').slice(1).join('_'),remove:true});emojiNames.delete(n);await openClub(id);}),' ');}
+      if(!r.emojis.length)p.append(node('span','No club emoji yet. Members and everyone else in chat can use the ones you add.','hint'));box.append(p);}).catch(()=>{});
+    actionForm(box,'Add club emoji',f=>{const name=field(f,'Name');name.pattern='[a-z0-9_]{2,14}';name.required=true;const file=field(f,'Picture (PNG, WebP or GIF)');file.type='file';file.accept='image/png,image/webp,image/gif';file.required=true;
+      return async()=>{const data=await shrinkPicture(file.files[0],64);const r=await api('club-emoji',{club:id,name:name.value.trim(),image:data});emojiNames.add(r.name);feedback('Added. Type :'+r.name+': to use it.');await openClub(id);};});
+  }
   if(c.mine){const f=node('form',undefined,'clubPost');const t=node('textarea');t.maxLength=1000;t.rows=2;t.placeholder='Post to '+c.name+'…';const s=button('Post',null);s.type='submit';f.append(t,s);
     f.onsubmit=async e=>{e.preventDefault();try{await api('club-post',{club:id,text:t.value});await openClub(id);}catch(err){feedback(err.message);}};wrap.append(f);}
   const posts=node('div',undefined,'clubPosts');
@@ -14051,6 +14338,27 @@ async function drawGuestbook(wrap,handle,key){
     if(g.canDelete)a.append(' ',button('✕',async()=>{await api('guestbook-delete',{id:g.id});await newProfileCard(key);}));box.append(a);}
   if(!r.entries.length)box.append(node('p',handle===user.handle?'Nobody has signed your guestbook yet.':'Be the first to sign!','hint'));
   wrap.append(box);
+}
+// ---- Auto-translate: messages in another language get a translation underneath (Chrome's built-in translator) ----
+function autoTranslateOn(){try{return localStorage.getItem('goop-auto-translate')==='1'}catch{return false}}
+const translated=new Map(),translators=new Map();let detector=null;
+async function autoTranslate(row,m){
+  if(!('Translator' in self)||!('LanguageDetector' in self))return;
+  const want=(navigator.language||'en').slice(0,2);
+  try{
+    let text=translated.get(m.id);
+    if(text===undefined){
+      translated.set(m.id,'');if(m.text.length<4)return;
+      detector??=await LanguageDetector.create();
+      const top=(await detector.detect(m.text))[0];
+      if(!top||top.detectedLanguage===want||top.confidence<.7)return;
+      const from=top.detectedLanguage;
+      if((await Translator.availability({sourceLanguage:from,targetLanguage:want}))==='unavailable')return;
+      let tr=translators.get(from);if(!tr){tr=await Translator.create({sourceLanguage:from,targetLanguage:want});translators.set(from,tr);}
+      text=await tr.translate(m.text);translated.set(m.id,text);
+    }
+    if(text&&row.isConnected&&!row.querySelector('.translation'))row.append(node('p','Translated: '+text,'translation hint'));
+  }catch{}
 }
 // ---- Translate a message, on this device ----
 async function translateMessage(row,text){
@@ -14105,7 +14413,7 @@ async function showShop(){
   wrap.append(node('h3',w.coins+' coins · level '+w.level));
   if(w.streak){const st=w.streak,ms=Object.entries(st.milestones||{}).map(([d,c])=>d+' days: +'+c).join(', ');wrap.append(node('p','Play streak: '+st.streak+' day'+(st.streak===1?'':'s')+(st.playedToday?' (played today)':st.streak?' (play a game today to keep it)':'')+' · best '+st.best+'. Streak bonuses: '+ms+'.','streakLine'));}
   wrap.append(node('p','Earn coins: 1 per message ('+(t.message||0)+'/'+w.caps.message.cap+' today) · 2 per game played ('+(t.play||0)+'/'+w.caps.play.cap+') · 20 for the daily challenge · 5 for visiting each day · 25 × your level when you level up · 100 for winning a weekly tournament.','hint'));
-  const names={color:'Name colours',frame:'Avatar frames',effect:'Profile banner effects',badge:'Chat badges'};
+  const names={color:'Name colours',frame:'Avatar frames',effect:'Profile banner effects',badge:'Chat badges',theme:'Profile themes'};
   for(const kind of Object.keys(names)){
     wrap.append(node('h4',names[kind]));const grid=node('div',undefined,'shopGrid');
     const items=w.items.filter(i=>i.kind===kind);
@@ -14113,6 +14421,7 @@ async function showShop(){
       const box=node('div',undefined,'shopItem'+(i.equipped?' on':''));const title=node('strong',i.name);
       if(kind==='color'){if(i.value==='rainbow')title.classList.add('rainbowName');else title.style.color=i.value;}
       if(kind==='frame')title.style.textDecoration='underline 3px '+i.value;
+      if(kind==='theme'){box.style.background=i.value;box.style.color='#fff';}
       box.append(title,node('small',(i.limited?'Limited time · ':'')+(i.level?(i.owned?'Unlocked at level '+i.level:'Unlocks at level '+i.level):i.owned?'Owned':i.price+' coins'),'hint'));
       const act=async(path,data,msg)=>{await api(path,data);feedback(msg);messageKey='';await showShop();};
       if(i.equipped)box.append(button('Take off',()=>act('equip',{kind,item:null},'Taken off.').catch(e=>feedback(e.message))));
@@ -15942,7 +16251,7 @@ window.goopPrograms.credits=function(root){
     if(!('serviceWorker' in navigator)||location.protocol!=='https:'||window.GOOP_NO_OFFLINE)return;
     let off=false;try{off=localStorage.getItem('goop-offline-off')==='1'}catch{}
     if(off){navigator.serviceWorker.getRegistrations?.().then(rs=>rs.forEach(r=>{if(/\/sw\.js$/.test(r.active?.scriptURL||''))r.unregister();})).catch(()=>{});return;}
-    const go=()=>navigator.serviceWorker.register(new URL('sw.js',location.href).href).catch(()=>{});
+    const go=()=>{try{navigator.serviceWorker.register(new URL('sw.js',location.href).href).catch(()=>{});}catch{}};
     if(document.readyState==='complete')go();else addEventListener('load',go,{once:true});
   }catch{}
   const banner=()=>{let b=document.getElementById('goopOffline');if(navigator.onLine){b?.remove();return;}
@@ -16311,7 +16620,7 @@ function applyCloak(){
   wantedTitle=v.title;
   document.title=v.title||'Goop';
   // Inside the about:blank tab, keep that tab's own title in step too.
-  try{if(window.top!==window&&window.top.location.href==='about:blank'){const td=window.top.document;td.title=v.title||'\u2800';td.querySelectorAll('link[rel="icon"]').forEach(l=>l.remove());if(v.icon){const l=td.createElement('link');l.rel='icon';l.href=v.icon;td.head.append(l);}}}catch{}
+  try{if(window.top!==window&&window.top.location.href==='about:blank'){const tv=cloakValues(),td=window.top.document;td.title=tv.title||'\u2800';td.querySelectorAll('link[rel="icon"]').forEach(l=>l.remove());if(tv.icon){const l=td.createElement('link');l.rel='icon';l.href=tv.icon;td.head.append(l);}}}catch{}
   document.querySelectorAll('link[data-goop-cloak]').forEach(l=>l.remove());
   if(v.icon){
     const link=document.createElement('link');
