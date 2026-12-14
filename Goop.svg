@@ -12222,7 +12222,7 @@ async function checkMangaAlerts(){
 }
 setTimeout(()=>void checkMangaAlerts(),6000);
 // ---- What's new: a small card after Goop updates ----
-const WHATS_NEW={version:'2026-12-13',items:['Goop hit 100 members! Founding 100 badge and frame for the first 100 accounts, a thank-you gift and double coins this weekend','Invite friends from Community: you both get 150 coins when they stick around','Community goal on Home: everyone plays toward a shared reward each week','Goop Plaza: walk around and hang out with everyone, with doors to games, the radio and more','Live game show with buzzers and coin prizes, hosted by staff','Level maker: build platformer levels, share them and play everyone’s','Goop Studio: pixel art (use it as your profile picture or club emoji) and a beat maker','Club wars every week, free 4-week seasons with rewards, and big tournaments posted to Discord','Link your Discord account to get your Goop roles there, and vote on suggestions','Chat stickers, welcome messages with a Say hi button, member numbers and anniversary badges','Coin history, a daily shop sale, gifting shop items, and a login calendar','Random game now picks games you have not played, game tags, "New" badges, and an Up next list for music','Saved messages and your watchlist follow your account, quiet hours and a high contrast option in Settings','Achievements: earn coins and badges for milestones like play streaks, levels, friends and tournament wins','High-score boards for each game, with a separate board for you and your friends','Game collections: build a playlist of games and share it with a code','Weekly coin raffle: buy tickets for a chance at the pot','Coin bounties: staff post tasks that pay coins','Marketplace: buy and sell shop items with other members','Kudos: thank a helpful chat message to raise someone\u2019s karma, shown on their profile','Member spotlight and the weekly raffle winner now show on Home']};
+const WHATS_NEW={version:'2026-12-14',items:['Goop hit 100 members! Founding 100 badge and frame for the first 100 accounts, a thank-you gift and double coins this weekend','Invite friends from Community: you both get 150 coins when they stick around','Community goal on Home: everyone plays toward a shared reward each week','Goop Plaza: walk around and hang out with everyone, with doors to games, the radio and more','Live game show with buzzers and coin prizes, hosted by staff','Level maker: build platformer levels, share them and play everyone’s','Goop Studio: pixel art (use it as your profile picture or club emoji) and a beat maker','Club wars every week, free 4-week seasons with rewards, and big tournaments posted to Discord','Link your Discord account to get your Goop roles there, and vote on suggestions','Chat stickers, welcome messages with a Say hi button, member numbers and anniversary badges','Coin history, a daily shop sale, gifting shop items, and a login calendar','Random game now picks games you have not played, game tags, "New" badges, and an Up next list for music','Saved messages and your watchlist follow your account, quiet hours and a high contrast option in Settings','Achievements: earn coins and badges for milestones like play streaks, levels, friends and tournament wins','High-score boards for each game, with a separate board for you and your friends','Game collections: build a playlist of games and share it with a code','Weekly coin raffle: buy tickets for a chance at the pot','Coin bounties: staff post tasks that pay coins','Marketplace: buy and sell shop items with other members','Kudos: thank a helpful chat message to raise someone\u2019s karma, shown on their profile','Member spotlight and the weekly raffle winner now show on Home','Score duels: challenge a member to beat your best score on a game','A daily ghost: beat the staff target score on one game each day for bonus coins','Mystery crates: open one for a random cosmetic, with coins back on duplicates','Pin a badge to feature it at the top of your profile','Secret Santa: get matched with a member and send an anonymous gift','A compliment wall: send a kind note that shows on someone’s profile after staff check it','Set your birthday for coins and a shoutout on the day','Tonight’s movie: nominate and vote, and the top pick shows on Home','Staff can run giveaways to random active members']};
 function whatsNew(){
   let seen='';try{seen=localStorage.getItem('goop-whats-new')||'';localStorage.setItem('goop-whats-new',WHATS_NEW.version);}catch{return;}
   if(seen===WHATS_NEW.version)return;
@@ -12286,6 +12286,7 @@ window.goopRenderProfile=function(p,{bannerSrc,avatarSrc}={}){
   const section=(title,content)=>{if(!content)return;const s=el('div',null,'psection');s.append(el('h4',title));if(typeof content==='string')s.append(el('p',content));else s.append(content);body.append(s);};
   section('About me',p.bio||'');
   section('Member since',p.joined?new Date(p.joined).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'})+(p.memberNumber?' · member #'+p.memberNumber:''):'');
+  if(p.pinnedBadge){const pr=el('div',null,'pchips');const pc=el('span',p.pinnedBadge,'pchip');pc.style.borderColor=accent;pr.append(pc);section('Pinned badge',pr);}
   if(p.karma)section('Kudos',p.karma+' thank-you'+(p.karma===1?'':'s')+' from members');
   if(p.level){const lv=el('div');lv.append(el('span','Level '+p.level+' · '+p.xp+' XP'+(p.streak?' · '+p.streak+'-day streak ':'')));
     const bar=el('div',null,'pxp'),fill=el('span');const next=5*p.level**2,prev=5*(p.level-1)**2;fill.style.width=Math.min(100,Math.round(100*(p.xp-prev)/Math.max(1,next-prev)))+'%';bar.append(fill);lv.append(bar);section('Level',lv);}
@@ -13209,11 +13210,100 @@ async function openMarket(){
   h3Back(body);
 }
 
+async function openDuels(){
+  const body=openDialog('Score duels');if(!h3Need(body))return;
+  let r;try{r=await h3Api('duels');}catch(e){h3Fail(body,e);return;}
+  body.append(h3('p','Challenge a member to beat your best score on a game. Set a high score first (play a game while signed in), then send a challenge.','muted'));
+  const game=h3('input',null,'field');game.placeholder='Game (e.g. snake)';const who=h3('input',null,'field');who.placeholder='@member';who.className='field whoField';
+  body.append(h3('h3','New challenge'),game,who,btn('Challenge',async()=>{try{await h3Api('duel-challenge',{game:game.value.trim(),handle:who.value.trim()});toast('Challenge sent!');await openDuels();}catch(e){toast(e.message);}}));
+  if(r.incoming.length){body.append(h3('h3','Beat their score'));for(const d of r.incoming){const row=h3('div',null,'statusRow');const s=h3('input',null,'field whoField');s.type='number';s.placeholder='Your score';row.append(h3('span',d.from+' · '+d.game+' · beat '+d.yourScore),s,btn('Submit',async()=>{try{const g=await h3Api('duel-play',{id:d.id,score:Number(s.value)});toast(g.won?'You won! +'+g.coins+' coins':g.result==='tie'?'A tie!':'So close — you scored '+g.yourScore);await openDuels();}catch(e){toast(e.message);}}));body.append(row);}}
+  if(r.outgoing.length){body.append(h3('h3','Your challenges'));for(const d of r.outgoing){const row=h3('div',null,'statusRow');let t=d.to+' · '+d.game+' · your '+d.yourScore;if(d.status==='open')t+=' · waiting';else t+=' · they got '+d.theirScore+(d.won===false?' (they won)':d.won?' (you won)':' (tie)');row.append(h3('span',t));if(d.status==='open')row.append(btn('Cancel',async()=>{try{await h3Api('duel-cancel',{id:d.id});await openDuels();}catch(e){toast(e.message);}}));body.append(row);}}
+  h3Back(body);
+}
+async function openGhost(){
+  const body=openDialog('Daily ghost');if(!h3Need(body))return;
+  let r;try{r=await h3Api('ghost');}catch(e){h3Fail(body,e);return;}
+  if(r.none){body.append(h3('p','No ghost today yet. Staff set a target score on one game each day — beat it for bonus coins.','muted'));}
+  else{body.append(h3('p','Today: beat '+r.score+' on '+r.game+(r.by?' (set by '+r.by+')':'')+'.'));
+    if(r.beaten)body.append(h3('p','You already beat it today. Nice!','muted'));
+    else{const s=h3('input',null,'field');s.type='number';s.placeholder='Your score';body.append(s,btn('I beat it',async()=>{try{const g=await h3Api('ghost-beat',{score:Number(s.value)});if(g.coins)toast('+'+g.coins+' coins!');else if(g.tooLow)toast('That is below '+g.need+'. Keep trying!');else toast('Already claimed today.');await openGhost();}catch(e){toast(e.message);}}));}}
+  if(r.staff){const game=h3('input',null,'field');game.placeholder='Game';const sc=h3('input',null,'field');sc.type='number';sc.placeholder='Target score';
+    body.append(h3('h3','Set today’s ghost (staff)'),game,sc,btn('Set ghost',async()=>{try{await h3Api('ghost-set',{game:game.value.trim(),score:Number(sc.value)});toast('Ghost set!');await openGhost();}catch(e){toast(e.message);}}));}
+  h3Back(body);
+}
+async function openCrates(){
+  const body=openDialog('Mystery crates');if(!h3Need(body))return;
+  let r;try{r=await h3Api('crates');}catch(e){h3Fail(body,e);return;}
+  body.append(h3('p','Open a crate for '+r.price+' coins and get a random cosmetic. Duplicates refund most of the coins. You have '+r.coins+' coins.','muted'));
+  body.append(btn('Open a crate ('+r.price+' coins)',async()=>{try{const g=await h3Api('crate-open',{});toast(g.dup?'Duplicate '+g.name+' — got '+g.refund+' coins back':'You got '+g.name+'! Put it on in the coin shop.');await openCrates();}catch(e){toast(e.message);}}));
+  h3Back(body);
+}
+async function openPinBadge(){
+  const body=openDialog('Pin a badge');if(!h3Need(body))return;
+  let me,cur;try{const who=window.goopChatSignedIn();me=await h3Api('profile/'+encodeURIComponent(who.handle));cur=(await h3Api('pin-badge')).badge;}catch(e){h3Fail(body,e);return;}
+  body.append(h3('p','Choose one of your badges to feature at the top of your profile.','muted'));
+  const badges=me.badges||[];
+  if(!badges.length)body.append(h3('p','You have no badges yet. Earn some by playing and chatting!','muted'));
+  for(const bdg of badges){const row=h3('div',null,'statusRow');row.append(h3('span',bdg+(cur===bdg?' · pinned':'')));if(cur!==bdg)row.append(btn('Pin',async()=>{try{await h3Api('pin-badge',{badge:bdg});toast('Pinned!');await openPinBadge();}catch(e){toast(e.message);}}));body.append(row);}
+  if(cur)body.append(btn('Unpin',async()=>{try{await h3Api('pin-badge',{badge:''});toast('Unpinned');await openPinBadge();}catch(e){toast(e.message);}}));
+  h3Back(body);
+}
+async function openSanta(){
+  const body=openDialog('Secret Santa');if(!h3Need(body))return;
+  let r;try{r=await h3Api('santa');}catch(e){h3Fail(body,e);return;}
+  body.append(h3('p','Join Secret Santa, get matched with a member, and send them a surprise gift of coins. '+r.count+' joined so far.','muted'));
+  if(!r.drawn){
+    if(r.joined){body.append(h3('p','You are in! Wait for staff to draw names.','muted'),btn('Leave',async()=>{try{await h3Api('santa-leave',{});await openSanta();}catch(e){toast(e.message);}}));}
+    else body.append(btn('Join Secret Santa',async()=>{try{await h3Api('santa-join',{});toast('You are in!');await openSanta();}catch(e){toast(e.message);}}));
+    if(r.staff)body.append(h3('h3','Staff'),btn('Draw names now',async()=>{try{const g=await h3Api('santa-draw',{});toast('Matched '+g.count+' people!');await openSanta();}catch(e){toast(e.message);}}));
+  }else if(r.match){
+    body.append(h3('p','Your match: @'+r.match.handle+' ('+r.match.label+').'));
+    if(r.gifted)body.append(h3('p','You already sent your gift. Thanks for playing!','muted'));
+    else{const coins=h3('input',null,'field');coins.type='number';coins.min='1';coins.placeholder='Coins to send';
+      body.append(coins,btn('Send coins anonymously',async()=>{try{const g=await h3Api('santa-gift',{coins:Number(coins.value)});toast('Sent '+g.coins+' coins!');await openSanta();}catch(e){toast(e.message);}}));}
+  }else body.append(h3('p','Names were drawn and you were not in this year. Catch it next time!','muted'));
+  h3Back(body);
+}
+async function openCompliments(){
+  const body=openDialog('Compliment wall');if(!h3Need(body))return;
+  const who=h3('input',null,'field');who.placeholder='@member';const text=h3('textarea',null,'field');text.rows=2;text.maxLength=200;text.placeholder='Say something nice';
+  body.append(h3('p','Send an anonymous compliment about a member. Staff check it, then it shows on their profile wall.','muted'),who,text,btn('Send compliment',async()=>{try{await h3Api('compliment',{handle:who.value.trim(),text:text.value.trim()});toast('Sent for review!');text.value='';}catch(e){toast(e.message);}}));
+  const look=h3('input',null,'field');look.placeholder='@member to see their wall';
+  body.append(h3('h3','See a wall'),look,btn('Show',async()=>{try{const d=await h3Api('compliments-of/'+encodeURIComponent(look.value.trim().replace(/^@/,'')));const box=h3('div');if(!d.compliments.length)box.append(h3('p','No compliments yet.','muted'));for(const c of d.compliments)box.append(h3('p','“'+c.text+'”','muted'));body.append(box);}catch(e){toast(e.message);}}));
+  try{const q=await h3Api('compliments');if(q&&q.pending){body.append(h3('h3','Pending (staff)'));if(!q.pending.length)body.append(h3('p','Nothing to review.','muted'));for(const c of q.pending){const row=h3('div',null,'statusRow');row.append(h3('span','To '+c.to+': “'+c.text+'”'),btn('Approve',async()=>{try{await h3Api('compliment-moderate',{id:c.id,approve:true});toast('Approved');await openCompliments();}catch(e){toast(e.message);}}),btn('Remove',async()=>{try{await h3Api('compliment-moderate',{id:c.id,approve:false});await openCompliments();}catch(e){toast(e.message);}}));body.append(row);}}}catch(e){}
+  h3Back(body);
+}
+async function openBirthday(){
+  const body=openDialog('Your birthday');if(!h3Need(body))return;
+  let r;try{r=await h3Api('birthday');}catch(e){h3Fail(body,e);return;}
+  body.append(h3('p','Tell Goop your birthday for 100 coins and a shoutout on the day. Only the month and day are shown.','muted'));
+  const m=h3('input',null,'field');m.type='number';m.min='1';m.max='12';m.placeholder='Month (1-12)';if(r.month)m.value=r.month;
+  const d=h3('input',null,'field');d.type='number';d.min='1';d.max='31';d.placeholder='Day (1-31)';if(r.day)d.value=r.day;
+  body.append(m,d,btn(r.set?'Update birthday':'Save birthday',async()=>{try{await h3Api('birthday-set',{month:Number(m.value),day:Number(d.value)});toast('Saved!');await openBirthday();}catch(e){toast(e.message);}}));
+  h3Back(body);
+}
+async function openMovieVote(){
+  const body=openDialog('Tonight’s movie');if(!h3Need(body))return;
+  let r;try{r=await h3Api('movie-vote');}catch(e){h3Fail(body,e);return;}
+  body.append(h3('p','Nominate a movie and vote for what everyone watches. The top pick shows on Home.','muted'));
+  if(r.canNominate){const t=h3('input',null,'field');t.maxLength=100;t.placeholder='Movie title';body.append(t,btn('Nominate',async()=>{try{await h3Api('movie-nominate',{title:t.value.trim()});toast('Nominated!');await openMovieVote();}catch(e){toast(e.message);}}));}
+  if(!r.noms.length)body.append(h3('p','No movies yet. Add one!','muted'));
+  for(const nmov of r.noms){const row=h3('div',null,'statusRow');row.append(h3('span',nmov.title+' · '+nmov.votes+' vote'+(nmov.votes===1?'':'s')+(r.myVote===nmov.id?' · your vote':'')));if(r.myVote!==nmov.id)row.append(btn('Vote',async()=>{try{await h3Api('movie-vote',{id:nmov.id});await openMovieVote();}catch(e){toast(e.message);}}));body.append(row);}
+  h3Back(body);
+}
+async function openGiveaway(){
+  const body=openDialog('Giveaway');if(!h3Need(body))return;
+  body.append(h3('p','Staff can pick random active members and give them coins.','muted'));
+  const reward=h3('input',null,'field');reward.type='number';reward.min='0';reward.placeholder='Coins each';
+  const n=h3('input',null,'field');n.type='number';n.min='1';n.max='50';n.value='1';n.placeholder='How many winners';
+  body.append(reward,n,btn('Pick winners',async()=>{try{const g=await h3Api('giveaway',{reward:Number(reward.value)||0,n:Number(n.value)||1});toast('Winners: '+(g.winners.join(', ')||'none'));}catch(e){toast(e.message);}}));
+  h3Back(body);
+}
 const HUB_EXTRA=[['Invite friends','Both of you get coins when they stick around',()=>openInvites()],['Community goal','Everyone works together for a reward',()=>openGoal()],
   ['Club wars','Clubs compete every week',()=>openClubWars()],['Season','Free rewards for playing and chatting',()=>openSeason()],['Goop Plaza','Walk around and hang out with everyone',()=>openPlaza()],
   ['Game show','Live trivia with buzzers and coin prizes',()=>openGameShow()],['Level maker','Build platformer levels and play everyone’s',()=>openLevelMaker()],
   ['Goop Studio','Pixel art and a beat maker',()=>openStudio()],['Suggestions','Vote on ideas for Goop',()=>openSuggestions()],['Link Discord','Get your Goop roles on our Discord',()=>openDiscordLink()],
-  ['Login calendar','The days you came back',()=>openCalendar()],['Coin history','Where your coins came from',()=>openCoinHistory()],['100 members','Thank you, and your gift',()=>hundredCelebration(true)],['Achievements','Earn rewards for milestones',()=>openAchievements()],['Leaderboards','Best scores and your friends',()=>openLeaderboards()],['Collections','Make and share game playlists',()=>openCollections()],['Weekly raffle','Buy tickets for the coin pot',()=>openRaffle()],['Coin bounties','Staff tasks that pay coins',()=>openBounties()],['Marketplace','Buy and sell shop items',()=>openMarket()]];
+  ['Login calendar','The days you came back',()=>openCalendar()],['Coin history','Where your coins came from',()=>openCoinHistory()],['100 members','Thank you, and your gift',()=>hundredCelebration(true)],['Achievements','Earn rewards for milestones',()=>openAchievements()],['Leaderboards','Best scores and your friends',()=>openLeaderboards()],['Collections','Make and share game playlists',()=>openCollections()],['Weekly raffle','Buy tickets for the coin pot',()=>openRaffle()],['Coin bounties','Staff tasks that pay coins',()=>openBounties()],['Marketplace','Buy and sell shop items',()=>openMarket()],['Score duels','Challenge a member to beat your score',()=>openDuels()],['Daily ghost','Beat today’s target score for coins',()=>openGhost()],['Mystery crates','Open a crate for a random cosmetic',()=>openCrates()],['Pin a badge','Feature a badge on your profile',()=>openPinBadge()],['Secret Santa','Get matched and send a surprise gift',()=>openSanta()],['Compliment wall','Send a kind note to a member',()=>openCompliments()],['Your birthday','Coins and a shoutout on your day',()=>openBirthday()],['Tonight’s movie','Nominate and vote on a movie',()=>openMovieVote()],['Giveaway','Staff pick random members to win',()=>openGiveaway()]];
 
 // ----- Invite links: ?ref=handle is remembered until you sign up -----
 (()=>{try{const m=/[?&#]ref=([A-Za-z0-9_-]{1,24})(?:[&#]|$)/.exec(location.search+location.hash);if(m)localStorage.setItem('goop-ref',m[1]);}catch{}})();
@@ -13271,6 +13361,8 @@ async function drawHundredStrip(){
   if(info.clubWinner)parts.push(['Club of the week: '+info.clubWinner.name,'club',openClubWars]);
   if(info.spotlight)parts.push(['Spotlight: '+info.spotlight.label,'spotlight']);
   if(info.lastRaffle&&info.lastRaffle.winner)parts.push(['Raffle: '+info.lastRaffle.winner.label+' won '+info.lastRaffle.prize,'raffle',openRaffle]);
+  if(info.tonightMovie)parts.push(['Tonight: '+info.tonightMovie.title,'movie',openMovieVote]);
+  if(info.birthdaysToday&&info.birthdaysToday.length)parts.push([(info.birthdaysToday.length===1?'Birthday: '+info.birthdaysToday[0].label:info.birthdaysToday.length+' birthdays today')+'!','bday',openBirthday]);
   strip.replaceChildren();
   for(const [text,kind,fn] of parts){const e=fn?btn(text,fn):h3('span',text);e.classList.add('hs-'+kind);strip.append(e);}
   if(info.goal){const g=h3('button',null,'hs-goal btn');g.type='button';g.onclick=openGoal;g.append(h3('span','Community goal: '+info.goal.progress+' / '+info.goal.target+' games'+(info.goal.done?' (done!)':'')),h3Bar(info.goal.progress,info.goal.target));strip.append(g);}
@@ -13688,13 +13780,14 @@ function settingsDot(){
   +'.newDot{position:relative}.newDot::after{content:"";position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:#facc15}'
   +'.goopContrast{--goop-contrast:1}.goopContrast body{filter:contrast(1.25)}.goopContrast .btn,.goopContrast button,.goopContrast input,.goopContrast select,.goopContrast textarea{outline:1px solid currentColor}.goopContrast .muted,.goopContrast .hint{opacity:1!important;color:inherit!important}.goopContrast a{text-decoration:underline!important}'
   +'.achRow{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.4rem 0;border-bottom:1px solid rgba(255,255,255,.06)}.achRow.reached strong{color:#4ade80}.achRight{white-space:nowrap}'
-  +'.leaderList li{display:flex;justify-content:space-between;gap:1rem}.leaderList .score{opacity:.85}.whoField{max-width:120px}.hs-spotlight{background:rgba(250,204,21,.15)!important}.hs-raffle{background:rgba(236,72,153,.15)!important}';
+  +'.leaderList li{display:flex;justify-content:space-between;gap:1rem}.leaderList .score{opacity:.85}.whoField{max-width:120px}.hs-spotlight{background:rgba(250,204,21,.15)!important}.hs-raffle{background:rgba(236,72,153,.15)!important}.hs-movie{background:rgba(56,189,248,.15)!important}.hs-bday{background:rgba(168,85,247,.15)!important}';
   document.head.append(st);}
 {const r=document.createElement('style');r.textContent='.sticker{display:inline-block;font:900 1.6rem/1 Lexend,system-ui;color:#fff;padding:.5rem 1rem;border-radius:16px;transform:rotate(-3deg);text-shadow:0 2px 0 rgba(0,0,0,.35);box-shadow:0 4px 0 rgba(0,0,0,.3);margin:.3rem 0;letter-spacing:.04em}'
   +'.stickerBox{display:flex;flex-wrap:wrap;gap:.4rem;padding:.5rem;max-height:240px;overflow:auto;background:var(--panel,#15231b);border-radius:12px;margin:.4rem 0}.stickerPick{background:none;border:0;cursor:pointer;padding:0}.stickerPick .sticker{font-size:1rem;transform:none;margin:0}'
   +'.goopBot{background:rgba(47,143,78,.1);border-left:3px solid #2f8f4e}.doubleNote{background:rgba(250,204,21,.15);padding:.4rem .7rem;border-radius:8px}.saleNote{background:rgba(56,189,248,.12);padding:.4rem .7rem;border-radius:8px}';document.head.append(r);}
 
 setTimeout(()=>{void drawHundredStrip();buildHundredSettings();settingsDot();},1200);
+(function(){const claim=()=>{if(!h3In())return;h3Api('birthday-claim',{}).then(r=>{if(r&&r.happy&&r.coins){toast('Happy birthday! +'+r.coins+' coins');try{goopConfetti();}catch(e){}}}).catch(()=>{});};window.addEventListener('goop-chat-auth',claim);setTimeout(claim,2500);})();
 setInterval(()=>{if(!document.hidden&&$('hundredStrip'))void drawHundredStrip();},120000);
 setTimeout(()=>void hundredCelebration(false),2500);
 
