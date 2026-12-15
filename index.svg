@@ -14415,6 +14415,38 @@ function button(text,fn){
     try{await fn();}catch(err){feedback(err.message);}
   });return b;
 }
+// Little line icons for the chat-header tool buttons, so they stand out and read at a glance.
+const HTOOL_NS='http://www.w3.org/2000/svg';
+const HTOOL_ICONS={
+  pins:['M9 3h6','M12 3v6','M8 9h8l-1.2 4H9.2z','M12 13v8'],
+  search:['c:10.5,10.5,6.5','M20 20l-5-5'],
+  summary:['M5 7h14','M5 12h14','M5 17h9'],
+  commands:['M6 8l4 4-4 4','M13 16h6'],
+  saved:['M7 4h10v16l-5-4-5 4z'],
+  friends:['c:9,8,3.2','M3.6 20c0-3.2 2.6-5.2 5.4-5.2s5.4 2 5.4 5.2','c:17.4,9,2.4','M16.2 15.5c2.5.2 4.3 2 4.3 4.5'],
+  ranks:['M7 20V11','M12 20V5','M17 20v-6','M4 20h16'],
+  shop:['M6 8h12l-1.2 11.5H7.2z','M9 8V6.5a3 3 0 0 1 6 0V8'],
+  clubs:['M12 3l7.5 3.2v4.8c0 4.4-3.1 7.6-7.5 9.5-4.4-1.9-7.5-5.1-7.5-9.5V6.2z'],
+  community:['c:12,12,8.3','M3.7 12h16.6','M12 3.7c3.2 3 3.2 13.6 0 16.6','M12 3.7c-3.2 3-3.2 13.6 0 16.6'],
+  staff:['M12 3.3l2.6 5.3 5.8.9-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.2-4.1 5.8-.9z'],
+  events:['M4 7h16v13H4z','M4 11h16','M8 3v4','M16 3v4'],
+  parties:['M7 6h10v8a5 5 0 0 1-10 0z','M12 14v4','M8 20h8']
+};
+function htoolIcon(name){
+  const s=document.createElementNS(HTOOL_NS,'svg');
+  s.setAttribute('viewBox','0 0 24 24');s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');
+  s.setAttribute('stroke-width','1.9');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');
+  s.setAttribute('aria-hidden','true');s.setAttribute('class','htoolIcon');
+  for(const part of (HTOOL_ICONS[name]||[])){
+    if(part.indexOf('c:')===0){const a=part.slice(2).split(',');const c=document.createElementNS(HTOOL_NS,'circle');c.setAttribute('cx',a[0]);c.setAttribute('cy',a[1]);c.setAttribute('r',a[2]);s.append(c);}
+    else{const p=document.createElementNS(HTOOL_NS,'path');p.setAttribute('d',part);s.append(p);}
+  }
+  return s;
+}
+function headToolBtn(label,title,run,name){
+  const b=button('',run);b.append(htoolIcon(name));b.append(node('span',label,'htoolLabel'));
+  b.title=title;b.setAttribute('aria-label',title);return b;
+}
 function feedback(message){($('tools').open?$('toolStatus'):$('notice')).textContent=message;}
 async function api(path,data) {
   const usedToken=token;
@@ -14833,7 +14865,7 @@ function markRead(room){
     +'.tipCount{font-size:.75rem;color:#fcd34d}.staffBox{border:1px solid rgba(239,68,68,.45);border-radius:10px;padding:8px 12px;margin:10px 0;display:grid;gap:6px}.staffBox h4{margin:4px 0}.modNote{border-bottom:1px solid rgba(127,127,127,.25);padding:4px 0}.modNote p{margin:2px 0}'
     +'.newVoiceRoom{font-size:.8rem;opacity:.85;margin-top:4px}.advent{border:1px solid rgba(239,68,68,.4);border-radius:12px;padding:8px 12px;margin-bottom:10px}.adventGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:5px}'
     +'.adventDoor{aspect-ratio:1;font-weight:800;background:#7f1d1d;color:#fde68a;border-radius:8px;padding:0}.adventDoor.today{background:#16a34a;color:#fff;outline:2px solid #fde68a}.adventDoor.open{background:rgba(127,127,127,.25);color:inherit;text-decoration:line-through}'
-    +'.headTools{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end;min-width:0;max-width:100%}.headTools button{font-size:.9rem;padding:3px 7px}.thread header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}'
+    +'.headTools{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end;min-width:0;max-width:100%}.headTools button{display:inline-flex;align-items:center;gap:5px;font-size:.82rem;font-weight:600;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:rgba(134,239,172,.12);color:inherit;line-height:1;cursor:pointer;transition:transform .08s ease,background .12s ease,border-color .12s ease,box-shadow .12s ease}.headTools button:hover{background:rgba(134,239,172,.26);border-color:var(--green);transform:translateY(-1px);box-shadow:0 2px 8px rgba(0,0,0,.18)}.headTools button:active{transform:translateY(0);box-shadow:none}.headTools button:focus-visible{outline:2px solid var(--green);outline-offset:2px}.htoolIcon{width:16px;height:16px;flex:0 0 auto;color:var(--green)}.headTools button:hover .htoolIcon{color:inherit}.thread header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}'
     +'.profileCard p{margin:4px 0}.searchHit{cursor:pointer;padding:6px;border-radius:6px}.searchHit:hover{background:var(--line)}';
   document.head.append(style);
 }
@@ -14908,11 +14940,11 @@ async function summarize(){
 }
 {
   const tools=node('div',undefined,'headTools');
-  for(const [label,title,run] of [['Pins','Pinned messages',()=>showPins().catch(e=>feedback(e.message))],['Search','Search this channel',searchMessages],['Summary','Summarize recent messages with Goop AI',()=>summarize()]]){
-    const b=button(label,run);b.title=title;b.setAttribute('aria-label',title);tools.append(b);
+  for(const [label,title,run,ic] of [['Pins','Pinned messages',()=>showPins().catch(e=>feedback(e.message)),'pins'],['Search','Search this channel',searchMessages,'search'],['Summary','Summarize recent messages with Goop AI',()=>summarize(),'summary']]){
+    tools.append(headToolBtn(label,title,run,ic));
   }
-  for(const [label,title,run,id] of [['Commands','Chat commands',()=>showCommands()],['Saved','Saved messages',()=>showSaved()],['Friends','Friends',()=>showFriends().catch(e=>feedback(e.message))],['Ranks','Chat leaderboard',()=>showLeaderboard().catch(e=>feedback(e.message))],['Shop','Goop coins and shop',()=>showShop().catch(e=>feedback(e.message))],['Clubs','Clubs',()=>showClubs().catch(e=>feedback(e.message))],['Community','Wheel, tournaments, trades, radio and more',()=>{$('tools').close();window.goopOpenCommunity?.();}],['Staff','Staff dashboard',()=>staffDashboard().catch(e=>feedback(e.message)),'goopDashBtn']]){
-    const b=button(label,run);b.title=title;b.setAttribute('aria-label',title);if(id){b.id=id;b.hidden=true;}tools.append(b);
+  for(const [label,title,run,id,ic] of [['Commands','Chat commands',()=>showCommands(),null,'commands'],['Saved','Saved messages',()=>showSaved(),null,'saved'],['Friends','Friends',()=>showFriends().catch(e=>feedback(e.message)),null,'friends'],['Ranks','Chat leaderboard',()=>showLeaderboard().catch(e=>feedback(e.message)),null,'ranks'],['Shop','Goop coins and shop',()=>showShop().catch(e=>feedback(e.message)),null,'shop'],['Clubs','Clubs',()=>showClubs().catch(e=>feedback(e.message)),null,'clubs'],['Community','Wheel, tournaments, trades, radio and more',()=>{$('tools').close();window.goopOpenCommunity?.();},null,'community'],['Staff','Staff dashboard',()=>staffDashboard().catch(e=>feedback(e.message)),'goopDashBtn','staff']]){
+    const b=headToolBtn(label,title,run,ic);if(id){b.id=id;b.hidden=true;}tools.append(b);
   }
   $('room').parentElement.insertBefore(tools,$('connection'));
 }
@@ -15575,8 +15607,8 @@ async function showParties(){
 }
 {
   const tools=document.querySelector('.headTools');
-  for(const [label,title,run] of [['Events','Events',()=>showEvents().catch(e=>feedback(e.message))],['Parties','Live watch parties',()=>showParties().catch(e=>feedback(e.message))]]){
-    const b=button(label,run);b.title=title;b.setAttribute('aria-label',title);tools?.insertBefore(b,tools.firstChild);
+  for(const [label,title,run,ic] of [['Events','Events',()=>showEvents().catch(e=>feedback(e.message)),'events'],['Parties','Live watch parties',()=>showParties().catch(e=>feedback(e.message)),'parties']]){
+    const b=headToolBtn(label,title,run,ic);tools?.insertBefore(b,tools.firstChild);
   }
 }
 
