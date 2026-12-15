@@ -14690,7 +14690,7 @@ async function refreshMessages(){
     lastMessages={room,messages};markRead(room);
     const log=$('messages'),follow=log.scrollTop+log.clientHeight>=log.scrollHeight-60 || !log.children.length;
     const nodes=messages.map(m=>{
-      const row=node('article',undefined,'message');const date=new Date(m.time),time=node('time',date.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));
+      const row=node('article',undefined,'message');const date=new Date(m.time),time=node('time',date.toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}));time.title=date.toLocaleString();
       if(m.replyTo){
         const quote=node('div',undefined,'replyQuote');
         quote.textContent='↪ '+(m.replyTo.missing?'Reply to '+(m.replyTo.label||'a deleted message'):m.replyTo.label+': '+m.replyTo.text);
