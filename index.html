@@ -10158,6 +10158,11 @@ const gameGateway = () => String(window.GOOP_BACKEND_URL||'').replace(/\/$/,'');
 function jsdelivrFix(value, base, blocked, gateway) {
   try {
     const u = new URL(value, base);
+    // EmulatorJS's GitHub source has no built emulator or cores; serve its data folder from its own CDN instead.
+    if (u.hostname === 'cdn.jsdelivr.net' && u.pathname.toLowerCase().startsWith('/gh/emulatorjs/emulatorjs')) {
+      const at = u.pathname.indexOf('/data/');
+      if (at > 0) return 'https://cdn.emulatorjs.org/stable/data/' + u.pathname.slice(at + 6) + u.search;
+    }
     if (u.hostname === 'cdn.jsdelivr.net') {
       // Flash pages find the Ruffle player by a relative path that only works from gmshelf's repos.
       const ruffle = u.pathname.match(/^\/gh\/([^/]+)\/seraph(?:@[^/]+)?\/storage\/ruffle\/(.+)$/);
@@ -14734,7 +14739,7 @@ async function refreshMessages(){
       if(m.pinned)row.append(node('span','Pinned','pinMark'));
       const cos=res.looks?.[m.uid]?.cosmetic;if(cos?.color==='rainbow')author.classList.add('rainbowName');else if(cos?.color)author.style.color=cos.color;
       const av=avatarFor(m,res.looks?.[m.uid]);if(cos?.frame)av.style.boxShadow='0 0 0 2px '+cos.frame;
-      time.dateTime=date.toISOString();row.append(av,author);if(cos?.badge)row.append(node('span',cos.badge,'cosBadge'));if(m.handle && m.label!==m.handle)row.append(node('small','@'+m.handle));
+      time.dateTime=date.toISOString();row.append(av,author);if(res.looks?.[m.uid]?.owner){const C='http://www.w3.org/2000/svg';const cs=document.createElementNS(C,'svg');cs.setAttribute('viewBox','0 0 24 24');cs.setAttribute('fill','currentColor');cs.setAttribute('aria-hidden','true');cs.setAttribute('class','ownerCrown');const cp=document.createElementNS(C,'path');cp.setAttribute('d','M5 19h14l1.2-9.5-5.7 3.2L12 6 7.5 12.7 3.8 9.5z');cs.append(cp);const cw=node('span',undefined,'ownerCrownWrap');cw.title='Owner';cw.setAttribute('aria-label','Owner');cw.append(cs);row.append(cw);}if(cos?.badge)row.append(node('span',cos.badge,'cosBadge'));if(m.handle && m.label!==m.handle)row.append(node('small','@'+m.handle));
       for(const role of m.roles||[])row.append(node('span',role,'roleBadge'));
       row.append(time);
       if(m.edited)row.append(node('small','(edited)','edited'));
@@ -14886,7 +14891,7 @@ function markRead(room){
     +'.newVoiceRoom{font-size:.8rem;opacity:.85;margin-top:4px}.advent{border:1px solid rgba(239,68,68,.4);border-radius:12px;padding:8px 12px;margin-bottom:10px}.adventGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:5px}'
     +'.adventDoor{aspect-ratio:1;font-weight:800;background:#7f1d1d;color:#fde68a;border-radius:8px;padding:0}.adventDoor.today{background:#16a34a;color:#fff;outline:2px solid #fde68a}.adventDoor.open{background:rgba(127,127,127,.25);color:inherit;text-decoration:line-through}'
     +'.headTools{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end;min-width:0;max-width:100%}.headTools button{display:inline-flex;align-items:center;gap:5px;font-size:.82rem;font-weight:600;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:rgba(134,239,172,.12);color:inherit;line-height:1;cursor:pointer;transition:transform .08s ease,background .12s ease,border-color .12s ease,box-shadow .12s ease}.headTools button:hover{background:rgba(134,239,172,.26);border-color:var(--green);transform:translateY(-1px);box-shadow:0 2px 8px rgba(0,0,0,.18)}.headTools button:active{transform:translateY(0);box-shadow:none}.headTools button:focus-visible{outline:2px solid var(--green);outline-offset:2px}.htoolIcon{width:16px;height:16px;flex:0 0 auto;color:var(--green)}.headTools button:hover .htoolIcon{color:inherit}.thread header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}'
-    +'.profileCard p{margin:4px 0}.searchHit{cursor:pointer;padding:6px;border-radius:6px}.searchHit:hover{background:var(--line)}';
+    +'.profileCard p{margin:4px 0}.searchHit{cursor:pointer;padding:6px;border-radius:6px}.searchHit:hover{background:var(--line)}.ownerCrownWrap{display:inline-flex;align-items:center;margin:0 3px;vertical-align:middle}.ownerCrown{width:15px;height:15px;color:#f5c542;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}';
   document.head.append(style);
 }
 function pollBox(room,m){
