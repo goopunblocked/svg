@@ -10167,14 +10167,39 @@ function jsdelivrFix(value, base, blocked, gateway) {
 // Runs inside the game: sends requests the game makes later (fetch, XHR, new scripts and images) the same way.
 function goopGameLinks(blocked, gateway, jsdelivrFix) {
   const fix = value => jsdelivrFix(String(value), document.baseURI, blocked, gateway);
+  // jsDelivr refuses game files over 20 MB, and sometimes keeps a GitHub error page in place of a file.
+  // Either way the file is still on GitHub, so ROMs and other game files fall back to it.
+  const romFile = /\.(zip|7z|rar|nds|gba|gbc|gb|nes|fds|sfc|smc|md|gen|smd|bin|iso|chd|cue|pbp|img|n64|z64|v64|a26|j64|lnx|ngp|ngc|col|part\d+)$/i;
+  const gitHubCopy = url => {
+    const m = String(url).match(/^https:\/\/cdn\.jsdelivr\.net\/gh\/([^/]+)\/([^/@]+)(?:@([^/]+))?\/([^?#]+)$/);
+    return m && romFile.test(m[4]) ? 'https://raw.githubusercontent.com/' + m[1] + '/' + m[2] + '/' + (!m[3] || m[3] === 'latest' ? 'HEAD' : m[3]) + '/' + m[4] : '';
+  };
+  const broken = res => res.status === 403 || res.status === 404 || (res.ok && Number(res.headers.get('content-length') || 1e9) < 1000);
   const nativeFetch = window.fetch;
-  if (nativeFetch) window.fetch = function (input, init) {
+  if (nativeFetch) window.fetch = async function (input, init) {
     if (typeof input === 'string' || input instanceof URL) input = fix(input);
     else if (input && input.url) { const fixed = fix(input.url); if (fixed !== input.url) input = new Request(fixed, input); }
-    return nativeFetch.call(this, input, init);
+    const res = await nativeFetch.call(this, input, init);
+    const copy = (!init || !init.method || /^get$/i.test(init.method)) && gitHubCopy(typeof input === 'string' ? input : input.url || input);
+    return copy && broken(res) ? nativeFetch.call(this, copy, init) : res;
   };
-  const open = XMLHttpRequest.prototype.open;
-  XMLHttpRequest.prototype.open = function (method, url, ...rest) { return open.call(this, method, fix(url), ...rest); };
+  const open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+    this.goopRequest = [method, fix(url), rest];
+    return open.call(this, method, this.goopRequest[1], ...rest);
+  };
+  // Emulators download ROMs with XHR, so check the jsDelivr file before sending.
+  XMLHttpRequest.prototype.send = function (body) {
+    const [method, url, rest] = this.goopRequest || [];
+    const copy = nativeFetch && /^get$/i.test(method || '') && rest[0] !== false && gitHubCopy(url);
+    if (!copy) return send.call(this, body);
+    nativeFetch(url, { method: 'HEAD' }).then(res => {
+      if (!broken(res)) return;
+      const type = this.responseType;
+      open.call(this, method, copy, ...rest);
+      try { this.responseType = type; } catch {}
+    }).catch(() => {}).finally(() => send.call(this, body));
+  };
   for (const [type, prop] of [[window.HTMLScriptElement,'src'],[window.HTMLLinkElement,'href'],[window.HTMLImageElement,'src'],
     [window.HTMLMediaElement,'src'],[window.HTMLSourceElement,'src'],[window.HTMLIFrameElement,'src'],[window.HTMLEmbedElement,'src']]) {
     const d = type && Object.getOwnPropertyDescriptor(type.prototype, prop);
