@@ -10130,6 +10130,9 @@ function openCatalogURL(value) {
 
 // Some games check localStorage before their own fallback try/catch. Supply
 // a private in-memory store only when the sandbox denies the native store.
+// The sandbox also denies IndexedDB, but leaves window.indexedDB in place, so
+// open() throws. Games such as EmulatorJS check for indexedDB to decide whether
+// to cache, then stop when open() throws; hide it so they skip the cache instead.
 // jsDelivr refuses every file from these GitHub accounts ("User ... is blocked"), which breaks the
 // games that load files from them. The files are still on GitHub: scripts, styles and pages come
 // through Goop's gateway (which labels them so browsers run them), everything else straight from GitHub.
@@ -10147,8 +10150,8 @@ function jsdelivrFix(value, base, blocked, gateway) {
       // Flash pages find the Ruffle player by a relative path that only works from gmshelf's repos.
       const ruffle = u.pathname.match(/^\/gh\/([^/]+)\/seraph(?:@[^/]+)?\/storage\/ruffle\/(.+)$/);
       if (ruffle && ruffle[1].toLowerCase() !== 'gmshelf') return 'https://cdn.jsdelivr.net/gh/gmshelf/seraph/storage/ruffle/' + ruffle[2];
-      // Old Unity games keep files over jsDelivr's 20 MB limit in these formats; GitHub serves them whole.
-      const big = u.pathname.match(/^\/gh\/([^/]+)\/([^/@]+)(?:@([^/]+))?\/(.+\.(?:jsgz|datagz|memgz|unityweb|unity3d))$/i);
+      // Old Unity games and N64 ROMs are often over jsDelivr's 20 MB limit; GitHub serves them whole.
+      const big = u.pathname.match(/^\/gh\/([^/]+)\/([^/@]+)(?:@([^/]+))?\/(.+\.(?:jsgz|datagz|memgz|unityweb|unity3d|n64|z64|v64))$/i);
       if (big) return 'https://raw.githubusercontent.com/' + big[1] + '/' + big[2] + '/' + (!big[3] || big[3] === 'latest' ? 'HEAD' : big[3]) + '/' + big[4];
     }
     // Some of these games already switch to raw GitHub themselves; their scripts still need the gateway.
@@ -10196,6 +10199,8 @@ function isolatedGameStorage() {
     };
     Object.defineProperty(window,key,{configurable:true,value:storage});
   }
+  try { window.indexedDB.deleteDatabase('goop-probe'); }
+  catch { try { Object.defineProperty(window,'indexedDB',{configurable:true,value:undefined}); } catch {} }
 }
 
 async function gameDocument(source,signal,ancestors=[]) {
