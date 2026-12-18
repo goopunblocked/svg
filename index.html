@@ -10259,6 +10259,17 @@ function goopGameBridge(rewind) {
           E.cheats.push({ desc: String(d.desc || 'Cheat').slice(0, 60), checked: true, code: String(d.code).slice(0, 400), is_permanent: false });
           if (E.updateCheatUI) E.updateCheatUI(); else E.gameManager.setCheat(E.cheats.length - 1, 1, String(d.code));
           try { E.saveSettings && E.saveSettings(); } catch {}
+        } else if (d.action === 'getstate') {
+          let bytes = await E.gameManager.getState();
+          if (!bytes || typeof bytes === 'string' || !bytes.length) throw Error(typeof bytes === 'string' && bytes ? bytes : 'This game cannot save states yet. Let it start first.');
+          bytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+          try { bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); } catch {}
+          let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+          reply({ ok: true, state: btoa(s) }); return;
+        } else if (d.action === 'loadstate') {
+          const bin = atob(String(d.state || '')); let bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+          await E.gameManager.loadState(bytes);
         } else if (d.action === 'cheats-off') {
           E.cheats = []; if (E.updateCheatUI) E.updateCheatUI(); else E.gameManager.resetCheat();
           try { E.saveSettings && E.saveSettings(); } catch {}
@@ -10314,19 +10325,27 @@ function goopGameLinks(blocked, gateway, jsdelivrFix) {
     return setAttribute.call(this, name, /^(src|href|data|poster)$/i.test(name) ? fix(value) : value);
   };
 }
-function isolatedGameStorage() {
+function isolatedGameStorage(seed) {
   for (const key of ['localStorage','sessionStorage']) {
     try { if (window[key]) continue; } catch {}
-    const data = new Map();
+    // localStorage starts with the game's save from Goop's page, and changes are sent back up to keep.
+    const keep = key === 'localStorage';
+    const data = new Map(keep && seed && typeof seed === 'object' ? Object.entries(seed).map(([k,v]) => [String(k),String(v)]) : []);
+    let dirty = false;
+    const mark = () => { if (keep) dirty = true; };
     const storage = {
       get length() { return data.size; },
       key(i) { return [...data.keys()][Number(i)] ?? null; },
       getItem(k) { return data.get(String(k)) ?? null; },
-      setItem(k,v) { data.set(String(k),String(v)); },
-      removeItem(k) { data.delete(String(k)); },
-      clear() { data.clear(); }
+      setItem(k,v) { const s = String(v); if (data.get(String(k)) !== s) { data.set(String(k),s); mark(); } },
+      removeItem(k) { if (data.delete(String(k))) mark(); },
+      clear() { if (data.size) { data.clear(); mark(); } }
     };
     Object.defineProperty(window,key,{configurable:true,value:storage});
+    if (keep && parent !== window) {
+      const send = () => { if (!dirty) return; dirty = false; try { parent.postMessage({ goopBridge: 'storage', reply: true, data: Object.fromEntries(data) }, '*'); } catch {} };
+      setInterval(send, 4000); addEventListener('pagehide', send); addEventListener('visibilitychange', send);
+    }
   }
   try { window.indexedDB.deleteDatabase('goop-probe'); }
   catch { try { Object.defineProperty(window,'indexedDB',{configurable:true,value:undefined}); } catch {} }
@@ -10381,7 +10400,7 @@ async function gameDocument(source,signal,ancestors=[]) {
     }
   }
   const shim = doc.createElement('script');
-  shim.textContent = '('+isolatedGameStorage.toString()+')();('+goopGameLinks.toString()+')('+JSON.stringify(jsdelivrBlocked)+','+
+  shim.textContent = '('+isolatedGameStorage.toString()+')('+(currentGame&&window.goopGameSaveSeed?window.goopGameSaveSeed(currentGame.key,currentGame.game.name):'{}').replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029')+');('+goopGameLinks.toString()+')('+JSON.stringify(jsdelivrBlocked)+','+
     JSON.stringify(gameGateway())+','+jsdelivrFix.toString()+');('+goopGameBridge.toString()+')('+JSON.stringify(!!(()=>{try{return currentGame&&(JSON.parse(localStorage.getItem('goop-game-settings')||'{}')[currentGame.key+'|'+currentGame.game.name]||{}).rewind}catch{return false}})())+');';
   doc.head.insertBefore(shim,baseTag.nextSibling);
 
@@ -10439,6 +10458,8 @@ async function playCatalogGame(key,game) {
   clearNotice();
   $('goopGamePlayer').scrollIntoView({block:'start'});
   try {
+    await window.goopCloudPrime?.(key,game.name);
+    if (controller.signal.aborted) return;
     const markup = await gameDocument(catalogEntry(key,game),controller.signal);
     if (controller.signal.aborted) return;
     frame.setAttribute('title',game.name+' game');
@@ -10489,6 +10510,7 @@ async function showGames(q=''){
     if(gameTag)matches=matches.filter(g=>(tagInfo.tags?.[sourceKey+':'+g.name]||[]).includes(gameTag));
     if(gameFavOnly)matches=matches.filter(g=>favorites.some(f=>f.source===sourceKey&&f.name===g.name));
     if(gameCategory!=='all'&&GAME_TYPES[gameCategory])matches=matches.filter(g=>GAME_TYPES[gameCategory].test.test(g.name));
+    if(window.goopDiffFilter&&window.goopDiffFilter!=='all'){const dm=window.goopDiffMapNow||{},want=window.goopDiffFilter;matches=matches.filter(g=>{const x=dm[sourceKey+'|'+g.name];if(!x)return false;return want==='easy'?x[0]<2.5:want==='hard'?x[0]>3.5:x[0]>=2.5&&x[0]<=3.5;});}
     if(gameSort==='az')matches=[...matches].sort((a,b)=>a.name.localeCompare(b.name));
     else if(gameSort==='za')matches=[...matches].sort((a,b)=>b.name.localeCompare(a.name));
     else if(gameSort==='favs'||gameSort==='recent'){const pool=gameSort==='favs'?favorites:recent;const rank=g=>{const i=pool.findIndex(f=>f.source===sourceKey&&f.name===g.name);return i<0?1e9:i};matches=[...matches].sort((a,b)=>rank(a)-rank(b));}
@@ -10718,6 +10740,7 @@ async function goopOpenMovie(item){
      window.open(href,'_blank','noopener,noreferrer');
    };
    actions.append(where);
+   try{window.goopMovieRateUI?.(controls,{id,type,title:data.title||data.name||item.title||item.name||''});}catch{}
    const partyButton=goopElement('button','Watch party');partyButton.title='Watch together: others follow your play, pause and position';
    partyButton.onclick=()=>void hostParty();actions.append(partyButton);
    const saved=goopElement('button');const entry={id,type,title:data.title||data.name||item.title||item.name||'Title'};
@@ -11409,7 +11432,7 @@ function displayMedia(items,id){let n=$('categoryResults');n.replaceChildren();l
 let goopSearchSequence=0;
 async function mediaSearch(id,term){if(active!=='category'||$('categoryTitle').textContent!==cats.find(c=>c[0]===id)[1])return;const sequence=++goopSearchSequence;const current=()=>sequence===goopSearchSequence&&active==='category'&&$('categoryTitle').textContent===cats.find(c=>c[0]===id)[1];let b=apiBase(id+'Base'),n=$('categoryResults');n.replaceChildren();clearNotice();if(!b){notice('This section needs the Goop backend to be deployed. Amazon S3 cannot run the '+id+' API. The site owner needs to set goop-config.js once; visitors do not configure servers.');return}let path=id==='movies'?'/api/search/multi?query='+encodeURIComponent(term||'popular'):id==='music'?'/api/music/search?q='+encodeURIComponent(term||'popular')+'&source=ytm':settings.mangaSource==='pill'?'/pill/search?title='+encodeURIComponent(term):'/mangadex/search?title='+encodeURIComponent(term);try{await goopReady(id,msg=>{if(current())notice(msg)});if(!current())return;notice('Loading '+id+'…');let data=await fetchJson(new URL(path.replace(/^[/]/,''),b.endsWith('/')?b:b+'/').href);if(!current())return;clearNotice();displayMedia(data,id)}catch(e){if(!current())return;notice('Could not access the '+id+' server: '+e.message+' '+'Check that the '+id+' service is running on the server.')}}
 function openCategory(id){if(currentGame)closeCatalogGame();++goopSearchSequence;view('category');highlightSection(id);$('categoryTitle').textContent=cats.find(c=>c[0]===id)[1];$('categoryDesc').textContent=cats.find(c=>c[0]===id)[3];$('categoryTools').replaceChildren();$('categoryResults').replaceChildren();clearNotice();if(id==='chat'||id==='ai'){goopNavigate(id);return;}
-if(id==='games'){gameSource='ugs';const sel=document.createElement('select');sel.className='field';Object.entries(sources).forEach(([k,s])=>sel.add(new Option(s.label,k)));sel.value=gameSource;sel.onchange=()=>{gameSource=sel.value;showGames(search.value)};const search=toolSearch('Find a game…');search.oninput=()=>showGames(search.value);const sort=document.createElement('select');sort.className='field';sort.setAttribute('aria-label','Sort games');[['default','Catalog order'],['az','A to Z'],['za','Z to A'],['favs','Favorites first'],['recent','Recently played first']].forEach(([v,l])=>sort.add(new Option(l,v)));sort.value=gameSort;sort.onchange=()=>{gameSort=sort.value;showGames(search.value)};const favOnly=document.createElement('button');favOnly.type='button';favOnly.className='btn';favOnly.textContent='Favorites only';favOnly.setAttribute('aria-pressed',String(gameFavOnly));favOnly.onclick=()=>{gameFavOnly=!gameFavOnly;favOnly.setAttribute('aria-pressed',String(gameFavOnly));showGames(search.value)};const cat=document.createElement('select');cat.className='field';cat.setAttribute('aria-label','Game type');cat.title='Sorted by guessing from each game\'s name';Object.entries(GAME_TYPES).forEach(([k,v])=>cat.add(new Option(v.label,k)));cat.value=gameCategory;cat.onchange=()=>{gameCategory=cat.value;showGames(search.value)};const rnd=document.createElement('button');rnd.type='button';rnd.className='btn';rnd.textContent='Random game';rnd.onclick=()=>Promise.resolve().then(async()=>{const list=await catalog(gameSource);if(!list.length)throw Error('No games loaded yet');const played=playedSet(),fresh=list.filter(x=>!played.has(gameSource+'|'+x.name)),pool=fresh.length?fresh:list;const g=pool[Math.floor(Math.random()*pool.length)];await openGame({source:gameSource,name:g.name})}).catch(e=>toast(e.message));const req=document.createElement('button');req.type='button';req.className='btn';req.textContent='Request a game';req.onclick=()=>openGameRequest();const tagSel=document.createElement('select');tagSel.className='field';tagSel.setAttribute('aria-label','Tag');tagSel.title='Tags added by Goop members';[['','Any tag'],...['2 player','quick','hard','chill','long','online'].map(t=>[t,t])].forEach(([v,l])=>tagSel.add(new Option(l,v)));tagSel.value=gameTag;tagSel.onchange=()=>{gameTag=tagSel.value;showGames(search.value)};rnd.title='Picks a game you have not played yet';$('categoryTools').append(sel,search,sort,cat,tagSel,favOnly,rnd,req);showGames();return}if(id==='blox'){
+if(id==='games'){gameSource='ugs';const sel=document.createElement('select');sel.className='field';Object.entries(sources).forEach(([k,s])=>sel.add(new Option(s.label,k)));sel.value=gameSource;sel.onchange=()=>{gameSource=sel.value;showGames(search.value)};const search=toolSearch('Find a game…');search.oninput=()=>showGames(search.value);const sort=document.createElement('select');sort.className='field';sort.setAttribute('aria-label','Sort games');[['default','Catalog order'],['az','A to Z'],['za','Z to A'],['favs','Favorites first'],['recent','Recently played first']].forEach(([v,l])=>sort.add(new Option(l,v)));sort.value=gameSort;sort.onchange=()=>{gameSort=sort.value;showGames(search.value)};const favOnly=document.createElement('button');favOnly.type='button';favOnly.className='btn';favOnly.textContent='Favorites only';favOnly.setAttribute('aria-pressed',String(gameFavOnly));favOnly.onclick=()=>{gameFavOnly=!gameFavOnly;favOnly.setAttribute('aria-pressed',String(gameFavOnly));showGames(search.value)};const cat=document.createElement('select');cat.className='field';cat.setAttribute('aria-label','Game type');cat.title='Sorted by guessing from each game\'s name';Object.entries(GAME_TYPES).forEach(([k,v])=>cat.add(new Option(v.label,k)));cat.value=gameCategory;cat.onchange=()=>{gameCategory=cat.value;showGames(search.value)};const rnd=document.createElement('button');rnd.type='button';rnd.className='btn';rnd.textContent='Random game';rnd.onclick=()=>Promise.resolve().then(async()=>{const list=await catalog(gameSource);if(!list.length)throw Error('No games loaded yet');const played=playedSet(),fresh=list.filter(x=>!played.has(gameSource+'|'+x.name)),pool=fresh.length?fresh:list;const g=pool[Math.floor(Math.random()*pool.length)];await openGame({source:gameSource,name:g.name})}).catch(e=>toast(e.message));const req=document.createElement('button');req.type='button';req.className='btn';req.textContent='Request a game';req.onclick=()=>openGameRequest();const tagSel=document.createElement('select');tagSel.className='field';tagSel.setAttribute('aria-label','Tag');tagSel.title='Tags added by Goop members';[['','Any tag'],...['2 player','quick','hard','chill','long','online'].map(t=>[t,t])].forEach(([v,l])=>tagSel.add(new Option(l,v)));tagSel.value=gameTag;tagSel.onchange=()=>{gameTag=tagSel.value;showGames(search.value)};rnd.title='Picks a game you have not played yet';const diffSel=document.createElement('select');diffSel.className='field';diffSel.setAttribute('aria-label','Difficulty');diffSel.title='From players’ votes (sign in to Goop Chat)';[['all','Any difficulty'],['easy','Easy'],['medium','Medium'],['hard','Hard']].forEach(([v,l])=>diffSel.add(new Option(l,v)));diffSel.value=window.goopDiffFilter||'all';diffSel.onchange=async()=>{window.goopDiffFilter=diffSel.value;if(diffSel.value!=='all')await window.goopDifficulties?.();showGames(search.value)};$('categoryTools').append(sel,search,sort,cat,diffSel,tagSel,favOnly,rnd,req);showGames();return}if(id==='blox'){
  const info=goopElement('p','Checking GoopBlox server…');
  info.className='muted';
  $('categoryTools').append(info);
@@ -11479,7 +11502,7 @@ if(id==='games'){gameSource='ugs';const sel=document.createElement('select');sel
  return;
 }
 const search=toolSearch('Search '+id+'…');let timer;search.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>mediaSearch(id,search.value),350)};let btn=document.createElement('button');btn.className='btn';btn.textContent='Open server';btn.onclick=()=>{const u=apiBase(id+'Base');if(u)window.open(u,'_blank','noopener,noreferrer');else toast('Configure this backend in Settings')};$('categoryTools').append(search,btn);
-if(id==='music'){const pl=document.createElement('button');pl.className='btn';pl.textContent='My playlists';pl.onclick=()=>openPlaylists();$('categoryTools').append(pl);}
+if(id==='music'){const pl=document.createElement('button');pl.className='btn';pl.textContent='My playlists';pl.onclick=()=>openPlaylists();const sod=document.createElement('button');sod.className='btn';sod.textContent='Song of the day';sod.onclick=()=>void window.goopSongOfDay?.();$('categoryTools').append(pl,sod);}
 if(id==='movies'){const browse=document.createElement('select');browse.className='field';browse.setAttribute('aria-label','Browse');
   [['','Browse…'],['trending','Trending this week'],['movie:popular','Popular movies'],['tv:popular','Popular TV shows']].forEach(([v,l])=>browse.add(new Option(l,v)));
   void movieGenres().then(g=>{for(const [type,list] of Object.entries(g)){const grp=document.createElement('optgroup');grp.label=type==='movie'?'Movie genres':'TV genres';for(const x of list)grp.append(new Option(x.name,type+':'+x.id));browse.append(grp);}}).catch(()=>{});
@@ -11498,7 +11521,7 @@ for(const k of fields)$(k).addEventListener('change',updateSettings);
 $('exportSettings').onclick=()=>{let blob=new Blob([JSON.stringify({settings,bookmarks},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='goop-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('clearData').onclick=()=>{if(!confirm('Reset all Goop settings and bookmarks?'))return;settings={...defaults};bookmarks=[];gameCache={};save();syncSettings();renderBookmarks();toast('Goop data reset')};
 
-const standaloneGames=[{"name": "2048"}, {"name": "Snake"}, {"name": "Tic Tac Toe"}, {"name": "Goop Flap"}, {"name": "Minesweeper"}, {"name": "Goop Word"}, {"name": "Sudoku"}, {"name": "Play a friend"}, {"name": "Online chess"}, {"name": "Online checkers"}, {"name": "Battleship"}, {"name": "Goop Cards"}, {"name": "Trivia night"}, {"name": "Typing race"}, {"name": "Mancala"}, {"name": "Dots and Boxes"}, {"name": "Draw and guess"}, {"name": "Mafia"}, {"name": "Reversi"}, {"name": "Word chain"}, {"name": "Spy words"}, {"name": "Liar’s dice"}, {"name": "Mini golf"}, {"name": "8-ball pool"}, {"name": "Snow Rider 3D"}, {"name": "Block Stacker"}, {"name": "Brick Breaker"}, {"name": "Nonograms"}, {"name": "Tile Match"}, {"name": "Pinball"}, {"name": "Goop Daily"}];
+const standaloneGames=[{"name": "2048"}, {"name": "Snake"}, {"name": "Tic Tac Toe"}, {"name": "Goop Flap"}, {"name": "Minesweeper"}, {"name": "Goop Word"}, {"name": "Sudoku"}, {"name": "Play a friend"}, {"name": "Online chess"}, {"name": "Online checkers"}, {"name": "Battleship"}, {"name": "Goop Cards"}, {"name": "Trivia night"}, {"name": "Typing race"}, {"name": "Mancala"}, {"name": "Dots and Boxes"}, {"name": "Draw and guess"}, {"name": "Mafia"}, {"name": "Reversi"}, {"name": "Word chain"}, {"name": "Spy words"}, {"name": "Liar’s dice"}, {"name": "Mini golf"}, {"name": "8-ball pool"}, {"name": "Host a quiz"}, {"name": "Snow Rider 3D"}, {"name": "Block Stacker"}, {"name": "Brick Breaker"}, {"name": "Nonograms"}, {"name": "Tile Match"}, {"name": "Pinball"}, {"name": "Goop Daily"}];
 sources.offline={label:'Built-in games',owner:'',file:''};
 const originalShowGames=showGames;
 showGames=async function(q=''){
@@ -11513,7 +11536,7 @@ showGames=async function(q=''){
  if(!n.childElementCount)notice('No matching built-in games.');
 };
 
-const builtin={'2048':'game-2048',Snake:'game-snake','Tic Tac Toe':'game-tic-tac-toe','Goop Flap':'game-flap',Minesweeper:'game-mines','Goop Word':'game-word',Sudoku:'game-sudoku','Play a friend':'game-duel','Online chess':'game-duel','Online checkers':'game-duel',Battleship:'game-duel','Goop Cards':'game-duel','Trivia night':'game-duel','Typing race':'game-duel','Mancala':'game-duel','Dots and Boxes':'game-duel','Draw and guess':'game-duel','Mafia':'game-duel','Reversi':'game-duel','Word chain':'game-duel','Spy words':'game-duel','Liar’s dice':'game-duel','Mini golf':'game-duel','8-ball pool':'game-duel','Snow Rider 3D':'game-snowrider','Block Stacker':'game-stack','Brick Breaker':'game-bricks',Nonograms:'game-nono','Tile Match':'game-tiles',Pinball:'game-pinball','Goop Daily':'game-daily'};
+const builtin={'2048':'game-2048',Snake:'game-snake','Tic Tac Toe':'game-tic-tac-toe','Goop Flap':'game-flap',Minesweeper:'game-mines','Goop Word':'game-word',Sudoku:'game-sudoku','Play a friend':'game-duel','Online chess':'game-duel','Online checkers':'game-duel',Battleship:'game-duel','Goop Cards':'game-duel','Trivia night':'game-duel','Typing race':'game-duel','Mancala':'game-duel','Dots and Boxes':'game-duel','Draw and guess':'game-duel','Mafia':'game-duel','Reversi':'game-duel','Word chain':'game-duel','Spy words':'game-duel','Liar’s dice':'game-duel','Mini golf':'game-duel','8-ball pool':'game-duel','Host a quiz':'game-duel','Snow Rider 3D':'game-snowrider','Block Stacker':'game-stack','Brick Breaker':'game-bricks',Nonograms:'game-nono','Tile Match':'game-tiles',Pinball:'game-pinball','Goop Daily':'game-daily'};
 const openBuiltin=name=>{window.goopDuelPick=window.goopDuelTiles?.[name]||'';goopNavigate(builtin[name]);if(window.goopDuelPick)window.dispatchEvent(new Event('goop-duel-pick'));};
 const multiplayer=[{name:'skribbl.io',url:'https://skribbl.io/'},{name:'Gartic Phone',url:'https://garticphone.com/'}];
 sources.multiplayer={label:'Multiplayer'};
@@ -12435,6 +12458,7 @@ window.goopRenderProfile=function(p,{bannerSrc,avatarSrc}={}){
   if(p.favGames?.length){const r=el('div',null,'pchips');for(const g of p.favGames.slice(0,3)){const b=el('button',g.name,'pchip pgame');b.type='button';b.onclick=()=>window.goopOpenInvite?.(g);r.append(b);}section('Top games',r);}
   if(p.showcase?.team)section('Favourite team',p.showcase.team);
   if(p.showcase?.song?.title)section('Song',p.showcase.song.title+(p.showcase.song.artist?' by '+p.showcase.song.artist:''));
+  try{window.goopShowcasePlusView?.(p.showcasePlus,section,el);}catch{}
   const cos=p.cosmetic||{};
   if(cos.frame)av.style.boxShadow='0 0 0 4px '+cos.frame;
   if(cos.effect)banner.classList.add('fx-'+cos.effect);
@@ -13069,6 +13093,7 @@ function gameMore(g){
   const btns=el('select',null,'field');[[' ,Enter','Jump (Space) and Enter'],[' ,z,x','Space, Z and X'],['z,x','Z and X'],[' ,Shift','Space and Shift'],[' ,e','Space and E']].forEach(([v,l])=>btns.add(new Option(l,v)));btns.value=(s.acts||[' ','Enter']).join(',');btns.onchange=()=>saveGameSet(g,{acts:btns.value.split(',')});
   const lr=el('label',null,'gxRow');lr.append('Touch controls: move with ',lay,' buttons ',btns);p.append(lr);
   if(g.source!=='offline'){const emu=el('div');p.append(el('h4','Retro game tools'),emu);void emulatorTools(g,emu);}
+  window.goopGameMoreExtra?.(g,p);
 }
 // Add the More button to every game's toolbar.
 const baseGameTools=gameTools;
@@ -13853,11 +13878,11 @@ async function openScheduled(){
   hubBack(body);
 }
 // ----- Game save backup: built-in games and Goop settings, kept on your account -----
-const NO_BACKUP=/^goop-(gateway|clear-close|blank|panic|cloak|earn-pending|login-coins|gotd-seen|offline-off)/;
+const NO_BACKUP=/^goop-(gateway|clear-close|blank|panic|cloak|earn-pending|login-coins|gotd-seen|offline-off|gamesave|backup-hash|backup-checked)/;
 async function openSaveBackup(){
   const body=openDialog('Game save backup');if(!needAccount(body))return;
   body.append(mk('p','Saves progress from Goop’s built-in games (like 2048, Goop Word, Sudoku and streaks), plus your favorites, achievements and settings, to your Goop account. Restore it on another computer.','muted'),
-    mk('p','Games from the catalogs run in a locked frame and keep their own saves, so Goop can’t back those up.','muted'));
+    mk('p','Catalog games keep their saves separately, one per game: open a game, then More, then Saves.','muted'));
   const info=mk('p');body.append(info);
   try{const r=await chatApi('save-backup');info.textContent=r.data?'Last backup: '+when(r.time):'No backup yet.';}catch(e){info.textContent='Could not check: '+e.message;}
   const acts=mk('div',null,'inline');
@@ -13869,7 +13894,9 @@ async function openSaveBackup(){
         if(!confirm('Replace this computer’s game saves and settings with your backup from '+when(r.time)+'?'))return;
         const data=JSON.parse(r.data);for(const [k,v] of Object.entries(data))if(typeof v==='string'&&!NO_BACKUP.test(k))try{localStorage.setItem(k,v);}catch{}
         toast('Restored. Reloading…');setTimeout(()=>location.reload(),800);}catch(e){toast(e.message);}}));
-  body.append(acts);hubBack(body);
+  const auto=mk('input');auto.type='checkbox';auto.checked=window.goopAutoBackupOn?.()!==false;auto.onchange=()=>{try{localStorage.setItem('goop-auto-backup',auto.checked?'on':'off')}catch{}};
+  const al=mk('label');al.append(auto,' Back up automatically every 10 minutes when something changes');
+  body.append(acts,al);hubBack(body);
 }
 // ----- Staff analytics -----
 async function openAnalytics(){
@@ -14176,6 +14203,300 @@ const HUB_EXTRA=[['Invite friends','Both of you get coins when they stick around
   ['Game show','Live trivia with buzzers and coin prizes',()=>openGameShow()],['Level maker','Build platformer levels and play everyone’s',()=>openLevelMaker()],
   ['Goop Studio','Pixel art and a beat maker',()=>openStudio()],['Suggestions','Vote on ideas for Goop',()=>openSuggestions()],['Link Discord','Get your Goop roles on our Discord',()=>openDiscordLink()],
   ['Login calendar','The days you came back',()=>openCalendar()],['Coin history','Where your coins came from',()=>openCoinHistory()],['100 members','Thank you, and your gift',()=>hundredCelebration(true)],['Achievements','Earn rewards for milestones',()=>openAchievements()],['Leaderboards','Best scores and your friends',()=>openLeaderboards()],['Collections','Make and share game playlists',()=>openCollections()],['Weekly raffle','Buy tickets for the coin pot',()=>openRaffle()],['Coin bounties','Staff tasks that pay coins',()=>openBounties()],['Marketplace','Buy and sell shop items',()=>openMarket()],['Score duels','Challenge a member to beat your score',()=>openDuels()],['Daily ghost','Beat today’s target score for coins',()=>openGhost()],['Mystery crates','Open a crate for a random cosmetic',()=>openCrates()],['Pin a badge','Feature a badge on your profile',()=>openPinBadge()],['Secret Santa','Get matched and send a surprise gift',()=>openSanta()],['Compliment wall','Send a kind note to a member',()=>openCompliments()],['Your birthday','Coins and a shoutout on your day',()=>openBirthday()],['Tonight’s movie','Nominate and vote on a movie',()=>openMovieVote()],['Giveaway','Staff pick random members to win',()=>openGiveaway()],['Coin jobs','Daily tasks that pay coins',()=>openJobs()],['Trade-up','Swap 3 cosmetics for a new one',()=>openTradeUp()],['Starboard','The most-reacted messages',()=>openStarboard()],['Shared watchlist','Add and tick off together',()=>openWatchlist()],['Member of the week','This week’s top member',()=>openMemberWeek()],['Goop Wrapped','Your year on Goop',()=>openWrapped()]];
+
+/* ================= Accounts and community, part 5: cloud game saves, tips, difficulty, song of the day, study rooms, pixel board, caption contest, homework planner, automatic backup ================= */
+{
+const p5=(p,d)=>window.goopChatApi?window.goopChatApi(p,d):Promise.reject(Object.assign(Error('Sign in to Goop Chat first.'),{status:401}));
+const st=document.createElement('style');
+st.textContent='.p5Stars{display:inline-flex;gap:2px;vertical-align:middle}.p5Stars button{background:none!important;border:0!important;padding:2px!important;min-height:0;cursor:pointer;color:#71717a}.p5Stars button.on{color:#facc15}.p5Stars svg{width:22px;height:22px;display:block}'
+ +'.p5Tip{border-bottom:1px solid var(--line,#2a3a30);padding:6px 0;display:grid;gap:4px}.p5Tip .gxRow small{opacity:.7}.p5Diff button[aria-pressed=true]{outline:2px solid var(--accent,#86efac)}'
+ +'.p5Pixels{display:grid;gap:8px;justify-items:center}.p5Pixels canvas{width:min(512px,100%);aspect-ratio:1;image-rendering:pixelated;border:1px solid var(--line,#333);cursor:crosshair;touch-action:none}.p5Pal{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;max-width:520px}.p5Pal button{width:26px;height:26px;min-height:0;padding:0!important;border-radius:6px;border:2px solid rgba(255,255,255,.2)}.p5Pal button.on{border-color:#fff;transform:scale(1.15)}'
+ +'.p5Study .clock{font-size:2.6rem;font-weight:800;font-variant-numeric:tabular-nums}.p5Study .who{display:flex;flex-wrap:wrap;gap:6px}.p5Study .who span{border:1px solid var(--line,#333);border-radius:999px;padding:2px 10px;font-size:.85rem}.p5Study .chat{max-height:180px;overflow:auto;border:1px solid var(--line,#333);border-radius:8px;padding:6px}.p5Study .chat p{margin:2px 0}'
+ +'.p5Cap img{max-width:100%;max-height:360px;border-radius:10px;display:block;margin:6px auto}.p5Cap .cap{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line,#2a3a30);padding:6px 0}'
+ +'.p5Plan .item{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line,#2a3a30);padding:6px 0}.p5Plan .item.done span{text-decoration:line-through;opacity:.6}.p5Plan .item .due{margin-left:auto;font-size:.85rem;opacity:.8}.p5Plan .item .late{color:#fca5a5}.p5Plan form{display:flex;flex-wrap:wrap;gap:6px}.p5Plan form input{flex:1;min-width:120px}';
+document.head.append(st);
+const STAR='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>';
+function stars(value,onPick,label='Rate'){const box=mk('span',null,'p5Stars');const paint=v=>[...box.children].forEach((b,i)=>b.classList.toggle('on',i<v));
+  for(let i=1;i<=5;i++){const b=document.createElement('button');b.type='button';b.innerHTML=STAR;b.title=label+' '+i+' of 5';b.setAttribute('aria-label',label+' '+i+' of 5');
+    if(onPick){b.onclick=()=>Promise.resolve(onPick(i)).then(()=>paint(i)).catch(e=>toast(e.message));b.onmouseenter=()=>paint(i);b.onmouseleave=()=>paint(box.value);}else b.disabled=true;box.append(b);}
+  box.value=value;paint(Math.round(value));box.set=v=>{box.value=v;paint(Math.round(v));};return box;}
+const gk=g=>g.source+'|'+g.name;
+
+// ---------- Cloud saves for catalog games ----------
+// Catalog games run in a locked frame with no storage of their own, so the frame sends its save data here.
+const SAVE='goop-gamesave:',META='goop-gamesave-meta',tooBig={};
+const meta=()=>readJSON(META,{});
+const setMeta=(k,x)=>{const m=meta();m[k]={...(m[k]||{}),...x};writeJSON(META,m);};
+window.goopGameSaveSeed=(key,name)=>{try{return localStorage.getItem(SAVE+key+'|'+name)||'{}'}catch{return '{}'}};
+const autoOn=()=>{try{return localStorage.getItem('goop-cloud-auto')!=='off'}catch{return true}};
+const fromFrame=src=>{const f=$('goopGameFrame');if(!f?.contentWindow)return false;try{let w=src;for(let i=0;i<5&&w;i++){if(w===f.contentWindow)return true;w=w.parent===w?null:w.parent;}}catch{}return false;};
+let upTimer=0;
+addEventListener('message',e=>{const d=e.data;if(!d||typeof d!=='object'||d.goopBridge!=='storage'||!d.reply||!d.data||typeof d.data!=='object'||!currentGame||!fromFrame(e.source))return;
+  const k=currentGame.key+'|'+currentGame.game.name;const text=JSON.stringify(d.data);
+  if(text.length>1400000){if(!tooBig[k]){tooBig[k]=1;toast('This game saves too much to keep. Its progress resets when you close it.');}return;}
+  try{localStorage.setItem(SAVE+k,text);}catch{if(!tooBig[k]){tooBig[k]=1;toast('This browser is out of space for game saves.');}return;}
+  setMeta(k,{time:Date.now(),size:text.length});
+  clearTimeout(upTimer);upTimer=setTimeout(()=>void uploadPending(),30000);
+});
+async function uploadSave(k){const data=localStorage.getItem(SAVE+k);if(!data)return null;const r=await p5('cloud-save',{game:k,slot:0,kind:'storage',data});setMeta(k,{cloud:r.time});return r;}
+async function uploadPending(){if(!signedIn()||!autoOn())return;let n=0;for(const [k,m] of Object.entries(meta())){if(n>=4)break;if((m.time||0)>(m.cloud||0)){n++;try{await uploadSave(k);}catch{}}}}
+setInterval(()=>void uploadPending(),5*60000);
+// Before a game starts on a computer without its save, fetch the one in your account.
+window.goopCloudPrime=async(key,name)=>{const k=key+'|'+name;try{if(!signedIn()||!autoOn()||localStorage.getItem(SAVE+k))return;}catch{return;}
+  try{const r=await Promise.race([p5('cloud-load',{game:k,slot:0}),new Promise((_,no)=>setTimeout(()=>no(Error('slow')),3000))]);
+    if(r&&r.kind==='storage'&&r.data){localStorage.setItem(SAVE+k,r.data);setMeta(k,{time:r.time,cloud:r.time,size:r.data.length});toast('Loaded your saved progress from your account.');}}catch{}};
+const ask=(m,ms,want)=>window.goopGameBridgeAsk?window.goopGameBridgeAsk(m,ms,want):Promise.resolve(null);
+async function cloudSection(g,p){
+  if(g.source==='offline')return;
+  const k=gk(g),box=mk('div',null,'gxPanel');p.append(mk('h4','Saves'),box);
+  const paint=async()=>{
+    box.replaceChildren();const m=meta()[k];let has=false;try{has=!!localStorage.getItem(SAVE+k);}catch{}
+    box.append(mk('p',has?'Goop keeps this game’s progress on this computer'+(m?.cloud?' and in your account (uploaded '+when(m.cloud)+')':'')+'.':'No saved progress yet. Goop keeps it as soon as the game saves.','muted'));
+    const row=mk('div',null,'gxRow');box.append(row);
+    if(!signedIn())box.append(mk('p','Sign in to Goop Chat to keep game saves in your account and pick up on any computer.','muted'));
+    else{
+      if(has)row.append(btn('Upload now',async()=>{await uploadSave(k);toast('Saved to your account.');await paint();}));
+      row.append(btn('Get from account',async()=>{const r=await p5('cloud-load',{game:k,slot:0}).catch(e=>{throw Error(e.status===404?'No save in your account for this game yet.':e.message)});
+        if(r.kind!=='storage')throw Error('That save is for a different kind of game.');
+        if(has&&!confirm('Replace the progress on this computer with the save from '+when(r.time)+'?'))return;
+        localStorage.setItem(SAVE+k,r.data);setMeta(k,{time:r.time,cloud:r.time});toast('Loaded. Restarting the game…');$('playerDialog').close();$('goopGameReload')?.click();}));
+      const auto=document.createElement('input');auto.type='checkbox';auto.checked=autoOn();auto.onchange=()=>{try{localStorage.setItem('goop-cloud-auto',auto.checked?'on':'off')}catch{}};
+      const lab=mk('label',null,'gxRow');lab.append(auto,' Upload game saves to my account automatically');box.append(lab);
+    }
+    if(has)row.append(btn('Start over',async()=>{if(!confirm('Delete this game’s saved progress on this computer'+(signedIn()?' and in your account':'')+'?'))return;
+      try{localStorage.removeItem(SAVE+k);}catch{}const all=meta();delete all[k];writeJSON(META,all);if(signedIn())await p5('cloud-delete',{game:k,slot:0}).catch(()=>{});
+      toast('Progress deleted. Restarting…');$('playerDialog').close();$('goopGameReload')?.click();}));
+    // Retro games: two save-state slots in your account.
+    const hello=await ask({goopBridge:'hello'},2500,d=>!!d.emulator);
+    if(hello?.emulator&&box.isConnected){
+      box.append(mk('h4','Save states in your account'));
+      if(!signedIn()){box.append(mk('p','Sign in to Goop Chat to keep save states.','muted'));return;}
+      let slots=[];try{slots=(await p5('cloud-list',{game:k})).slots;}catch{}
+      for(const n of [1,2]){const s=slots.find(x=>x.slot===n);const r=mk('div',null,'gxRow');r.append(mk('span','Slot '+n+': '+(s?when(s.time)+' · '+Math.round(s.size/1024)+' KB':'empty')),
+        btn('Save here',async()=>{toast('Saving…');const res=await ask({goopBridge:'emu',action:'getstate'},20000,d=>'state' in d||d.ok===false);
+          if(!res||res.ok===false||!res.state)throw Error(res?.error||'The game did not answer. Try again once it is running.');
+          if(res.state.length>1500000)throw Error('This game’s save state is too big for your account (1.5 MB at most).');
+          await p5('cloud-save',{game:k,slot:n,kind:'state',data:res.state});toast('Saved to slot '+n+'.');await paint();}),
+        ...(s?[btn('Load',async()=>{const c=await p5('cloud-load',{game:k,slot:n});const res=await ask({goopBridge:'emu',action:'loadstate',state:c.data},20000,d=>'ok' in d);
+          if(!res?.ok)throw Error(res?.error||'The game did not load the state.');toast('Loaded slot '+n+'.');$('playerDialog').close();}),
+          btn('Delete',async()=>{if(!confirm('Delete slot '+n+'?'))return;await p5('cloud-delete',{game:k,slot:n});await paint();})]:[]));box.append(r);}
+    }
+  };
+  await paint();
+}
+
+// ---------- Player tips and difficulty ----------
+let diffMap=null,diffAt=0;
+async function difficulties(){if(diffMap&&Date.now()-diffAt<300000)return diffMap;if(!signedIn())return diffMap||{};try{diffMap=(await p5('difficulty-all')).games||{};diffAt=Date.now();}catch{diffMap=diffMap||{};}window.goopDiffMapNow=diffMap;return diffMap;}
+window.goopDifficulties=difficulties;
+const DIFF=['Easy','Fair','Medium','Hard','Very hard'];
+const diffText=x=>x?DIFF[Math.min(4,Math.max(0,Math.round(x[0])-1))]+' ('+x[0]+' from '+x[1]+' vote'+(x[1]===1?'':'s')+')':'No votes yet';
+async function tipsSection(g,p){
+  const k=gk(g);const dbox=mk('div',null,'gxPanel p5Diff'),tbox=mk('div',null,'gxPanel');p.append(mk('h4','How hard is it?'),dbox,mk('h4','Player tips'),tbox);
+  const map=await difficulties();const shown=mk('p',diffText(map[k]),'muted');const row=mk('div',null,'gxRow');dbox.append(shown,row);
+  DIFF.forEach((l,i)=>{const b=btn((i+1)+' '+l,async()=>{if(!signedIn())throw Error('Sign in to Goop Chat to vote.');const r=await p5('difficulty-vote',{game:k,v:i+1});(diffMap||{})[k]=[r.avg,r.n];shown.textContent=diffText([r.avg,r.n]);
+    for(const x of row.children)x.setAttribute('aria-pressed',String(x===b));});row.append(b);});
+  if(!signedIn()){tbox.append(mk('p','Sign in to Goop Chat to read and share tips for this game.','muted'));return;}
+  const list=mk('div');tbox.append(list);
+  const load=async()=>{let r;try{r=await p5('game-tips',{game:k});}catch(e){list.replaceChildren(mk('p','Could not load tips: '+e.message,'muted'));return;}
+    list.replaceChildren(...(r.tips.length?r.tips.map(t=>{const row=mk('div',null,'p5Tip');row.append(mk('div',t.text));const meta=mk('div',null,'gxRow');meta.append(mk('small',t.label+' · '+(t.score>0?'+':'')+t.score));
+      if(!t.mine){const up=btn('Helpful',async()=>{await p5('tip-vote',{id:t.id,v:t.vote===1?0:1});await load();}),dn=btn('Not helpful',async()=>{await p5('tip-vote',{id:t.id,v:t.vote===-1?0:-1});await load();});
+        up.setAttribute('aria-pressed',String(t.vote===1));dn.setAttribute('aria-pressed',String(t.vote===-1));meta.append(up,dn);}
+      else meta.append(btn('Delete',async()=>{await p5('tip-delete',{id:t.id});await load();}));row.append(meta);return row;}):[mk('p','No tips yet. Be the first to help!','muted')]));};
+  await load();
+  const ta=document.createElement('textarea');ta.className='field';ta.maxLength=300;ta.rows=2;ta.placeholder='A tip for other players: a trick, a secret, how to beat a hard part…';
+  tbox.append(ta,btn('Share tip',async()=>{const t=ta.value.trim();if(t.length<8)throw Error('Write a little more so the tip helps.');await p5('tip-add',{game:k,text:t});ta.value='';toast('Thanks for the tip!');await load();}));
+}
+window.goopGameMoreExtra=(g,p)=>{void cloudSection(g,p).catch(()=>{});void tipsSection(g,p).catch(()=>{});};
+
+// ---------- Song of the day ----------
+window.goopSongOfDay=async function(){
+  const body=openDialog('Song of the day');if(!needAccount(body))return;
+  let r;try{r=await p5('song-today',{});}catch(e){body.append(mk('p','Could not load: '+e.message));return;}
+  const draw=()=>{body.replaceChildren();
+    if(r.song){const card=mk('div',null,'gxPanel');card.append(mk('h3',r.song.title),mk('p',r.song.artist,'muted'));
+      const row=mk('div',null,'gxRow');row.append(btn('Play',()=>{$('playerDialog').close();void goopOpenMusic({title:r.song.title,artist:r.song.artist,videoId:r.song.videoId||undefined});}),
+        stars(r.mine||0,async v=>{await p5('song-rate',{stars:v});r=await p5('song-today',{});draw();},'Rate'),mk('small',r.n?r.avg+' average from '+r.n+' rating'+(r.n===1?'':'s'):'No ratings yet','muted'));
+      card.append(row);body.append(card);}
+    else body.append(mk('p','No song today yet. Nominate one below: the most-nominated song becomes the next song of the day.','muted'));
+    body.append(mk('h4','Nominate a song'));
+    if(r.nominated)body.append(mk('p','You nominated '+r.nominated.title+' by '+r.nominated.artist+' today.','muted'));
+    const now=window.goopMusicNow;
+    if(now?.title)body.append(btn('Nominate what’s playing: '+now.title,async()=>{await p5('song-nominate',{title:now.title,artist:now.artist||'',videoId:now.videoId||''});r=await p5('song-today',{});draw();toast('Nominated!');}));
+    const f=document.createElement('form');f.className='gxRow';const t=document.createElement('input');t.placeholder='Song';t.maxLength=100;t.required=true;const a=document.createElement('input');a.placeholder='Artist';a.maxLength=80;
+    const go=document.createElement('button');go.className='btn';go.textContent='Nominate';f.append(t,a,go);
+    f.onsubmit=e=>{e.preventDefault();p5('song-nominate',{title:t.value.trim(),artist:a.value.trim()}).then(async()=>{r=await p5('song-today',{});draw();toast('Nominated!');}).catch(x=>toast(x.message));};body.append(f);
+    if(r.week?.length){body.append(mk('h4','This week’s songs, best rated first'));const ol=mk('ol');for(const w of r.week){const li=mk('li');li.append(w.title+' · '+w.artist+' · '+(w.n?w.avg+' stars':'not rated')+' ',btn('Play',()=>{$('playerDialog').close();void goopOpenMusic({title:w.title,artist:w.artist,videoId:w.videoId||undefined});}));ol.append(li);}body.append(ol);}
+  };draw();
+};
+
+// ---------- Study rooms ----------
+let studyTimer=0;
+const fmtLeft=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+function studyHome(host){
+  clearInterval(studyTimer);host.replaceChildren();
+  host.append(mk('p','Study with friends: everyone shares one timer. Chat opens only on breaks.','muted'));
+  if(!signedIn()){host.append(mk('p','Sign in to Goop Chat to open or join a study room.','muted'));return;}
+  const f=document.createElement('form');f.className='gxRow';const name=document.createElement('input');name.placeholder='Room name (optional)';name.maxLength=40;
+  const focus=document.createElement('select');for(const m of [25,45,50])focus.add(new Option(m+' min focus',m));const rest=document.createElement('select');for(const m of [5,10,15])rest.add(new Option(m+' min break',m));
+  const make=document.createElement('button');make.className='btn primary';make.textContent='Open a room';f.append(name,focus,rest,make);
+  f.onsubmit=e=>{e.preventDefault();p5('study-create',{name:name.value.trim(),focus:Number(focus.value),rest:Number(rest.value)}).then(r=>studyRoom(host,r)).catch(x=>toast(x.message));};
+  const j=document.createElement('form');j.className='gxRow';const code=document.createElement('input');code.placeholder='Room code';code.maxLength=5;code.style.textTransform='uppercase';const jb=document.createElement('button');jb.className='btn';jb.textContent='Join';j.append(code,jb);
+  j.onsubmit=e=>{e.preventDefault();p5('study-join',{code:code.value.trim().toUpperCase()}).then(r=>studyRoom(host,r)).catch(x=>toast(x.message));};
+  host.append(mk('h4','Open a room'),f,mk('h4','Join a friend’s room'),j);
+}
+function studyRoom(host,r){
+  clearInterval(studyTimer);const box=mk('div',null,'p5Study gxPanel');host.replaceChildren(box);let at=Date.now(),last=r.phase;
+  const head=mk('h3'),clock=mk('div',null,'clock'),phase=mk('p'),who=mk('div',null,'who'),chat=mk('div',null,'chat');
+  const say=document.createElement('form');say.className='gxRow';const inp=document.createElement('input');inp.maxLength=200;inp.placeholder='Say something on the break';const sb=document.createElement('button');sb.className='btn';sb.textContent='Send';say.append(inp,sb);
+  say.onsubmit=e=>{e.preventDefault();const t=inp.value.trim();if(!t)return;p5('study-say',{code:r.code,text:t}).then(x=>{inp.value='';r=x;at=Date.now();paint();}).catch(x=>toast(x.message));};
+  const acts=mk('div',null,'gxRow');
+  for(const [s,l] of [['studying','I’m studying'],['break','On a break'],['done','Done for today']])acts.append(btn(l,async()=>{r=await p5('study-status',{code:r.code,status:s});at=Date.now();paint();}));
+  acts.append(btn('Copy code',async()=>{try{await navigator.clipboard.writeText(r.code);toast('Code copied.');}catch{toast('Code: '+r.code);}}),btn('Leave',async()=>{await p5('study-leave',{code:r.code}).catch(()=>{});studyHome(host);}));
+  box.append(head,clock,phase,who,mk('h4','Break chat'),chat,say,acts);
+  const paint=()=>{head.textContent=r.name+' · code '+r.code;const left=r.left-(Date.now()-at);clock.textContent=fmtLeft(left);
+    phase.textContent=(r.phase==='focus'?'Focus time, round '+r.round+'. Chat opens on the break.':'Break time! Stretch, chat, get water.')+' ('+r.focus+' min focus, '+r.rest+' min break)';
+    who.replaceChildren(...r.members.map(m=>mk('span',m.label+(m.me?' (you)':'')+' · '+({studying:'studying',break:'on a break',done:'done',away:'away'}[m.status]||m.status))));
+    chat.replaceChildren(...(r.chat.length?r.chat.map(c=>{const p=mk('p');const b=mk('b',c.label+': ');p.append(b,c.text);return p;}):[mk('p','No messages yet.','muted')]));
+    inp.disabled=sb.disabled=r.phase==='focus';};
+  paint();let n=0;
+  studyTimer=setInterval(async()=>{if(!box.isConnected){clearInterval(studyTimer);return;}
+    if(++n%3===0||r.left-(Date.now()-at)<=0){try{r=await p5('study/'+r.code);at=Date.now();if(r.phase!==last){last=r.phase;toast(r.phase==='focus'?'Focus time! Back to work.':'Break time!');try{window.goopPlaySound?.('done')}catch{}}}catch(e){if(e.status===404){toast('The room closed.');studyHome(host);return;}}}
+    paint();},1000);
+}
+window.goopOpenStudyRooms=()=>{const body=openDialog('Study rooms');const host=mk('div');body.append(host);studyHome(host);};
+
+// ---------- Pixel board ----------
+let pxTimer=0;
+window.goopOpenPixels=async function(){
+  const body=openDialog('Pixel board');if(!needAccount(body))return;clearInterval(pxTimer);
+  let b;try{b=await p5('pixels');}catch(e){body.append(mk('p','Could not load: '+e.message));return;}
+  const CH='0123456789abcdefghijklmnopqrstuvwxyz';const wrap=mk('div',null,'p5Pixels');const c=document.createElement('canvas');c.width=c.height=b.size;const ctx=c.getContext('2d');
+  let cells=b.data.split('').map(x=>CH.indexOf(x)),version=b.version,waitUntil=Date.now()+b.wait,pick=Number(localStorage.getItem('goop-pixel-colour')||6)%b.palette.length;
+  const put=(i,col)=>{cells[i]=col;ctx.fillStyle=b.palette[col]||'#fff';ctx.fillRect(i%b.size,Math.floor(i/b.size),1,1);};
+  cells.forEach((col,i)=>put(i,col));
+  const pal=mk('div',null,'p5Pal');b.palette.forEach((col,i)=>{const x=document.createElement('button');x.type='button';x.style.background=col;x.title='Colour '+(i+1);x.setAttribute('aria-label','Colour '+(i+1));x.onclick=()=>{pick=i;try{localStorage.setItem('goop-pixel-colour',i)}catch{}for(const y of pal.children)y.classList.toggle('on',y===x);};if(i===pick)x.classList.add('on');pal.append(x);});
+  const info=mk('p','','muted');
+  const tick=()=>{const w=waitUntil-Date.now();info.textContent=w>0?'You can place another square in '+Math.ceil(w/1000)+'s.':'Pick a colour and click a square. Everyone shares this board; one square every 20 seconds.';};
+  c.onclick=async e=>{const rect=c.getBoundingClientRect();const x=Math.floor((e.clientX-rect.left)/rect.width*b.size),y=Math.floor((e.clientY-rect.top)/rect.height*b.size);
+    if(x<0||y<0||x>=b.size||y>=b.size)return;if(waitUntil>Date.now()){tick();return;}
+    try{const r=await p5('pixel',{x,y,c:pick});put(y*b.size+x,pick);waitUntil=Date.now()+r.wait;tick();}catch(err){toast(err.message);}};
+  wrap.append(c,pal,info);body.append(wrap);tick();
+  pxTimer=setInterval(async()=>{if(!wrap.isConnected){clearInterval(pxTimer);return;}tick();
+    if(Date.now()%3000<1000)try{const r=await p5('pixels/'+version);if(r.changes){for(const [i,col] of r.changes)put(i,col);}else if(r.data){r.data.split('').forEach((x,i)=>put(i,CH.indexOf(x)));}version=r.version;}catch{}},1000);
+};
+
+// ---------- Caption contest ----------
+const shrinkImage=(file,max=900)=>new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);res(c.toDataURL('image/jpeg',.8));};img.onerror=()=>rej(Error('Could not read that picture.'));img.src=URL.createObjectURL(file);});
+window.goopOpenCaptions=async function(){
+  const body=openDialog('Caption contest');if(!needAccount(body))return;
+  let r;const load=async()=>{r=await p5('caption',{});};try{await load();}catch(e){body.append(mk('p','Could not load: '+e.message));return;}
+  const draw=()=>{body.replaceChildren();const box=mk('div',null,'p5Cap gxPanel');body.append(box);
+    box.append(mk('p','Write the funniest caption for this week’s picture. The caption with the most votes on Sunday wins '+r.prize+' coins.','muted'));
+    if(r.image){const img=document.createElement('img');img.src=r.image;img.alt='This week’s picture';img.referrerPolicy='no-referrer';box.append(img,mk('small',r.credit,'muted'));}
+    else box.append(mk('p','No picture yet this week. Staff can add one below.','muted'));
+    box.append(mk('p','Voting ends '+when(r.ends)+'.','muted'));
+    if(r.image){const f=document.createElement('form');f.className='gxRow';const t=document.createElement('input');t.maxLength=140;t.placeholder='Your caption';t.style.flex='1';t.value=r.captions.find(c=>c.mine)?.text||'';const go=document.createElement('button');go.className='btn primary';go.textContent=r.captions.some(c=>c.mine)?'Change my caption':'Add caption';f.append(t,go);
+      f.onsubmit=e=>{e.preventDefault();p5('caption-add',{text:t.value.trim()}).then(async()=>{await load();draw();toast('Caption saved.');}).catch(x=>toast(x.message));};box.append(f);}
+    if(r.captions.length){box.append(mk('h4','Captions'));for(const c of r.captions){const row=mk('div',null,'cap');const left=mk('div');left.append(mk('div','“'+c.text+'”'),mk('small',c.label+' · '+c.votes+' vote'+(c.votes===1?'':'s'),'muted'));row.append(left);
+      if(!c.mine){const v=btn(r.myVote===c.id?'Your vote':'Vote',async()=>{await p5('caption-vote',{id:c.id});await load();draw();});if(r.myVote===c.id)v.classList.add('primary');row.append(v);}box.append(row);}}
+    if(r.lastWinner)box.append(mk('h4','Last week’s winner'),mk('p','“'+r.lastWinner.text+'” by '+r.lastWinner.label+' ('+r.lastWinner.votes+' votes)'));
+    const staff=mk('details');const sm=mk('summary','Staff: change the picture');const file=document.createElement('input');file.type='file';file.accept='image/*';
+    file.onchange=async()=>{const f=file.files[0];if(!f)return;try{const data=await shrinkImage(f);await p5('caption-image',{image:data});await load();draw();toast('Picture changed.');}catch(e){toast(e.message);}};
+    staff.append(sm,file);box.append(staff);hubBack(body);};
+  draw();
+};
+
+// ---------- Community hub, Music and School entries ----------
+HUB_EXTRA.push(['Study rooms','Study together with a shared timer',()=>window.goopOpenStudyRooms()],['Pixel board','One shared picture everyone adds to',()=>window.goopOpenPixels()],
+  ['Caption contest','Funniest caption wins coins each week',()=>window.goopOpenCaptions()],['Song of the day','Vote for and rate one song a day',()=>window.goopSongOfDay()]);
+(window.goopSchoolTabs=window.goopSchoolTabs||[]).push({id:'rooms',name:'Study rooms',build(){const host=mk('div');studyHome(host);return host;}},{id:'planner',name:'Homework planner',build(){return planner();}});
+
+// ---------- Homework planner (follows your account) ----------
+const HW='goop-homework';
+const hwRead=()=>{const v=readJSON(HW,[]);return Array.isArray(v)?v:[]};
+const hwWrite=list=>{writeJSON(HW,list.filter(x=>!x.deleted||Date.now()-x.updated<30*86400000).slice(0,300));scheduleHwSync();};
+const ymd=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
+let hwTimer=0;const scheduleHwSync=()=>{clearTimeout(hwTimer);hwTimer=setTimeout(()=>void hwSync(),1500);};
+async function hwSync(){if(!signedIn())return false;try{const r=await p5('sync/homework');let remote=[];try{remote=JSON.parse(r.value||'[]')}catch{}
+  const byId=new Map();for(const x of [...(Array.isArray(remote)?remote:[]),...hwRead()])if(x&&x.id){const o=byId.get(x.id);if(!o||(x.updated||0)>(o.updated||0))byId.set(x.id,x);}
+  const merged=[...byId.values()].sort((a,b)=>String(a.due).localeCompare(String(b.due))).slice(0,300);writeJSON(HW,merged);
+  const text=JSON.stringify(merged);if(text!==(r.value||'[]')&&text.length<60000)await p5('sync',{key:'homework',value:text});return true;}catch{return false;}}
+function planner(){
+  const box=mk('div',null,'p5Plan gxPanel');
+  const f=document.createElement('form');const t=document.createElement('input');t.placeholder='What’s due? e.g. Maths worksheet p.12';t.maxLength=120;t.required=true;
+  const subj=document.createElement('input');subj.placeholder='Subject';subj.maxLength=30;subj.style.maxWidth='140px';const due=document.createElement('input');due.type='date';due.value=ymd(Date.now()+86400000);due.required=true;
+  const add=document.createElement('button');add.className='btn primary';add.textContent='Add';f.append(t,subj,due,add);
+  const list=mk('div');const note=mk('p','','muted');
+  const draw=()=>{const items=hwRead().filter(x=>!x.deleted);const today=ymd(Date.now());list.replaceChildren(...(items.length?items.map(x=>{const row=mk('div',null,'item'+(x.done?' done':''));
+      const cb=document.createElement('input');cb.type='checkbox';cb.checked=!!x.done;cb.setAttribute('aria-label','Done');cb.onchange=()=>{hwWrite(hwRead().map(y=>y.id===x.id?{...y,done:cb.checked,updated:Date.now()}:y));draw();};
+      const d=new Date(x.due+'T12:00');const late=!x.done&&x.due<today;const dueTxt=x.due===today?'Due today':x.due===ymd(Date.now()+86400000)?'Due tomorrow':d.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});
+      row.append(cb,mk('span',(x.subject?x.subject+': ':'')+x.title),mk('span',(late?'Late · ':'')+dueTxt,'due'+(late?' late':'')),btn('Remove',()=>{hwWrite(hwRead().map(y=>y.id===x.id?{...y,deleted:true,updated:Date.now()}:y));draw();}));return row;}):[mk('p','Nothing due. Add your homework and Goop reminds you the day before.','muted')]));};
+  f.onsubmit=e=>{e.preventDefault();hwWrite([...hwRead(),{id:Math.random().toString(36).slice(2,10),title:t.value.trim(),subject:subj.value.trim(),due:due.value,done:false,updated:Date.now()}].sort((a,b)=>String(a.due).localeCompare(String(b.due))));t.value='';draw();};
+  const rem=btn('Turn on reminders',async()=>{if(!('Notification' in window))throw Error('This browser cannot show reminders.');const p=await Notification.requestPermission();toast(p==='granted'?'Reminders are on.':'Reminders stay inside Goop.');});
+  note.textContent=signedIn()?'Your planner follows your Goop account to other computers.':'Sign in to Goop Chat to keep your planner on every computer.';
+  box.append(f,list,mk('div',null,'gxRow'),note);box.lastChild.previousSibling.append(rem);draw();void hwSync().then(ok=>{if(ok&&box.isConnected)draw();});return box;
+}
+function hwRemind(){const today=ymd(Date.now()),tomorrow=ymd(Date.now()+86400000),seen=readJSON('goop-homework-reminded',{});let changed=false;
+  for(const x of hwRead()){if(x.deleted||x.done||(x.due!==today&&x.due!==tomorrow))continue;const key=x.id+'|'+today;if(seen[key])continue;seen[key]=1;changed=true;
+    const msg=(x.subject?x.subject+': ':'')+x.title+(x.due===today?' is due today.':' is due tomorrow.');toast('Homework: '+msg);
+    try{if('Notification' in window&&Notification.permission==='granted')new Notification('Homework reminder',{body:msg,tag:'goop-hw-'+x.id});}catch{}}
+  if(changed){for(const k of Object.keys(seen))if(!k.endsWith(today))delete seen[k];writeJSON('goop-homework-reminded',seen);}}
+setTimeout(hwRemind,8000);setInterval(hwRemind,30*60000);
+window.addEventListener('goop-lists-synced',()=>void hwSync());
+
+// ---------- Automatic backup and restore on a new computer ----------
+const backupData=()=>{const data={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&!NO_BACKUP.test(k))data[k]=localStorage.getItem(k);}}catch{}return JSON.stringify(data);};
+const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33+s.charCodeAt(i))|0;return s.length+':'+h;};
+const backupOn=()=>{try{return localStorage.getItem('goop-auto-backup')!=='off'}catch{return true}};
+window.goopAutoBackupOn=backupOn;
+async function autoBackup(){if(!signedIn()||!backupOn()||document.hidden)return;const data=backupData();if(data.length>390000)return;const h=hash(data);
+  let last='';try{last=localStorage.getItem('goop-backup-hash')||''}catch{}if(h===last)return;
+  try{await p5('save-backup',{data});localStorage.setItem('goop-backup-hash',h);}catch{}}
+setInterval(()=>void autoBackup(),10*60000);
+async function offerRestore(){if(!signedIn())return;let done='';try{done=localStorage.getItem('goop-backup-checked')||''}catch{}if(done)return;
+  try{localStorage.setItem('goop-backup-checked','1');}catch{}
+  let r;try{r=await p5('save-backup');}catch{return;}if(!r?.data)return;let theirs={};try{theirs=JSON.parse(r.data)}catch{return;}
+  const mine=JSON.parse(backupData());const missing=Object.keys(theirs).filter(k=>!(k in mine)&&!NO_BACKUP.test(k));if(missing.length<5)return;
+  const body=openDialog('Welcome back');body.append(mk('p','Your Goop account has a backup from '+when(r.time)+' with your game saves, favorites and settings. Bring them to this computer?'),
+    btn('Restore my stuff',()=>{for(const [k,v] of Object.entries(theirs))if(typeof v==='string'&&!NO_BACKUP.test(k))try{localStorage.setItem(k,v)}catch{}toast('Restored. Reloading…');setTimeout(()=>location.reload(),800);}),
+    btn('Not now',()=>$('playerDialog').close()));}
+{let tries=0;const t=setInterval(()=>{if(++tries>40){clearInterval(t);return;}if(signedIn()){clearInterval(t);setTimeout(()=>void offerRestore(),4000);}},3000);}
+
+// ---------- Profile showcase extras ----------
+window.goopShowcasePlusEditor=function(wrap,s,api,feedback){
+  const box=document.createElement('div');box.className='profileForm';const favs=(()=>{try{return JSON.parse(localStorage.getItem('goop-favorites')||'[]')}catch{return []}})();
+  const games=[0,1,2].map(i=>{const x=document.createElement('input');x.maxLength=80;x.placeholder='Top game '+(i+1);x.value=s?.games?.[i]||favs[i]?.name||'';x.setAttribute('list','p5GameList');return x;});
+  const dl=document.createElement('datalist');dl.id='p5GameList';for(const f of favs.slice(0,30))dl.append(new Option(f.name));
+  const movie=document.createElement('input');movie.maxLength=100;movie.placeholder='Favourite movie or show';movie.value=s?.movie||'';
+  const show=document.createElement('input');show.type='checkbox';show.checked=!!(s&&s.total);
+  for(const [l,i] of [['Top games',games[0]],['',games[1]],['',games[2]],['Favourite movie or show',movie]]){const lab=document.createElement('label');lab.textContent=l;lab.append(i);box.append(lab);}
+  const sl=document.createElement('label');sl.append(show,' Show my play time from this computer');box.append(sl,dl);
+  const save=document.createElement('button');save.type='button';save.className='btn primary';save.textContent='Save top games';
+  save.onclick=async()=>{const pt=Object.values(readJSON('goop-playtime',{})).sort((a,b)=>b.secs-a.secs);const hours={};let total=0;
+    if(show.checked){for(const x of pt)total+=Math.round(x.secs/60);for(const x of pt.slice(0,5))hours[x.name]=Math.round(x.secs/60);}
+    try{await api('showcase-plus',{games:games.map(g=>g.value.trim()).filter(Boolean),movie:movie.value.trim(),hours,total});feedback('Saved.');}catch(e){feedback(e.message);}};
+  wrap.append(document.createElement('hr'),box,save);
+};
+const fmtMin=m=>m>=60?Math.floor(m/60)+'h '+(m%60)+'m':m+'m';
+window.goopShowcasePlusView=function(s,section,el){
+  if(!s)return;
+  if(s.games?.length){const r=el('div',null,'pchips');for(const g of s.games)r.append(el('span',g,'pchip'));section('Top games',r);}
+  if(s.movie)section('Favourite movie or show',s.movie);
+  if(s.total){const h=Object.entries(s.hours||{}).map(([n,m])=>n+' '+fmtMin(m)).join(' · ');section('Play time',fmtMin(s.total)+' in all'+(h?' · '+h:''));}
+  if(s.scores?.length){const r=el('div',null,'pchips');for(const x of s.scores)r.append(el('span',x.game+': '+x.score,'pchip'));section('High scores',r);}
+};
+
+// ---------- Movie ratings with friends ----------
+window.goopMovieRateUI=function(host,m){
+  if(!signedIn())return;const box=mk('div',null,'gxRow');box.style.margin='6px 0';host.append(box);
+  const load=async()=>{let r;try{r=await p5('movie-ratings',{id:String(m.id),kind:m.type});}catch{box.remove();return;}
+    box.replaceChildren(mk('span','Your rating '),stars(r.mine||0,async v=>{await p5('movie-rate',{id:String(m.id),kind:m.type,title:m.title,stars:v});await load();},'Rate'),
+      mk('small',(r.n?r.avg+' average from '+r.n+' Goop member'+(r.n===1?'':'s'):'No Goop ratings yet')+(r.friends.length?' · Friends: '+r.friends.map(f=>f.label+' '+f.stars+'/5').join(', '):''),'muted'));};
+  void load();
+};
+}
+
 
 // ----- Invite links: ?ref=handle is remembered until you sign up -----
 (()=>{try{const m=/[?&#]ref=([A-Za-z0-9_-]{1,24})(?:[&#]|$)/.exec(location.search+location.hash);if(m)localStorage.setItem('goop-ref',m[1]);}catch{}})();
@@ -14767,6 +15088,7 @@ homeController = {
     if (event.isTrusted && control && !control.matches(':disabled,[aria-disabled="true"]')) void clickSound();
   }, true);
 })();
+
 
 return homeController;
 };
@@ -15892,6 +16214,7 @@ async function showFriends(){
   if(!f.friends.length)wrap.append(node('p','No friends yet. Open someone’s profile card and press Add friend, or type their username below.','hint'));
   for(const x of f.friends.sort((a,b)=>b.online-a.online))wrap.append(person(x,[button('Message',async()=>{const dm=await api('dm',{handle:x.handle});await reloadHome();const item=home.dms.find(d=>d.id===dm.id);$('tools').close();if(item)select({...item,type:'dm'});}),button('Profile',()=>profileCard(x.handle))]));
   if(f.outgoing.length){wrap.append(node('h4','Waiting for them to accept'));for(const x of f.outgoing)wrap.append(person(x,[button('Cancel',async()=>{await api('friend',{handle:x.handle,op:'remove'});await showFriends();})]));}
+  const sugg=node('div');wrap.append(sugg);void api('friend-suggestions').then(r=>{if(!r.people?.length||!sugg.isConnected)return;sugg.append(node('h4','People you may know'));for(const x of r.people)sugg.append(person({...x,online:false,playing:x.reasons.join(' · ')},[button('Add friend',async()=>{await api('friend',{handle:x.handle});feedback('Friend request sent to '+x.label+'.');await showFriends();})]));}).catch(()=>{});
   actionForm(wrap,'Send friend request',form=>{const input=field(form,'Username');input.maxLength=24;input.required=true;return async()=>{const r=await api('friend',{handle:input.value.trim()});feedback(r.status==='friends'?'You are already friends.':'Friend request sent.');await showFriends();};});
 }
 // ---- Chat leaderboard ----
@@ -16297,7 +16620,8 @@ function editShowcase(p){
   const artist=node('input');artist.maxLength=60;artist.placeholder='Artist';artist.value=s.song?.artist||'';
   const form=node('div',undefined,'profileForm');for(const [l,i] of [['Favourite team',team],['Song',title],['Artist',artist]]){const lab=node('label',l);lab.append(i);form.append(lab);}
   const save=button('Save showcase',async()=>{try{await api('showcase',{team:team.value.trim(),song:title.value.trim()?{title:title.value.trim(),artist:artist.value.trim()}:null});feedback('Showcase saved.');await newProfileCard(user.handle);}catch(e){feedback(e.message);}});save.classList.add('primary');
-  wrap.append(node('p','Show off your favourite team and a song on your profile. Your top games come from your favourite games.','hint'),form,save);
+  wrap.append(node('p','Show off your favourite team and a song on your profile.','hint'),form,save);
+  try{window.goopShowcasePlusEditor?.(wrap,p.showcasePlus,api,feedback);}catch{}
 }
 // ---- Staff: notes about a member and quick timeouts with a live countdown ----
 async function staffTools(wrap,p){
@@ -17122,7 +17446,7 @@ async function reports(){
   let games={reports:[]};
   try{games=await api('game-reports');}catch(e){if(e.status!==404)throw e;wrap.append(node('p','Update the Goop gateway to review game reports.','hint'));}
   for(const game of games.reports){
-    const row=node('div',undefined,'report');row.append(node('strong',game.title+' · '+game.source),node('p',game.detail),button('Resolve game report',async()=>{await api('game-reports',{id:game.id});await reports();}));wrap.append(row);
+    const row=node('div',undefined,'report');row.append(node('strong',game.title+' · '+game.source),node('p',game.detail),button('Resolve game report',async()=>{await api('game-reports',{id:game.id});await reports();}),button('Confirm broken and pay',async()=>{try{const r=await api('game-report-confirm',{id:game.id});feedback('Paid 25 coins to '+r.paid+' reporter'+(r.paid===1?'':'s')+'.');}catch(e){feedback(e.message);}await reports();}));wrap.append(row);
   }
   if(!data.reports.length&&!games.reports.length)wrap.append(node('p','No open reports.','hint'));
   for(const r of data.reports){
@@ -17989,7 +18313,7 @@ css.textContent=base+'.duel{display:grid;justify-items:center;gap:10px}.duel .ro
  +'.dboard.sea .ship{background:#64748b}.dboard.sea .hit{background:#dc2626}.dboard.sea .miss{background:#7dd3fc}.dboard.sea .sunk{background:#7f1d1d}.seas{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}'
  +'.card{display:inline-grid;place-items:center;width:58px;height:84px;border-radius:9px;border:3px solid #fff;font-size:24px;font-weight:800;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4);padding:0}'
  +'.card.r{background:#dc2626}.card.y{background:#eab308}.card.g{background:#16a34a}.card.b{background:#2563eb}.card.w{background:conic-gradient(#dc2626 0 25%,#eab308 0 50%,#16a34a 0 75%,#2563eb 0)}.card:disabled{opacity:.45}.hand{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:680px}'
- +'.topcard{transform:scale(1.25);margin:12px}.answers{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(620px,100%)}.answers button{padding:14px;font-size:1rem}.answers .right{background:#16a34a;color:#fff}.answers .wrong{background:#dc2626;color:#fff}'
+ +'.topcard{transform:scale(1.25);margin:12px}.answers{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(620px,100%)}.answers button{padding:14px;font-size:1rem}.answers .right{background:#16a34a;color:#fff}.answers .wrong{background:#dc2626;color:#fff}.qzTitle{width:min(620px,100%);font-size:1.1rem;margin:6px 0}.qzList{display:grid;gap:10px;width:min(620px,100%);margin:8px 0}.qzCard{border:1px solid var(--line,#333);border-radius:10px;padding:10px;display:grid;gap:6px}.qzCard .row input:not([type=radio]){flex:1;min-width:0}.qzAns input[type=radio]{width:auto}'
  +'.ptable{border-collapse:collapse}.ptable td{padding:2px 10px}.race{width:min(680px,100%);display:grid;gap:6px}.race .bar{height:10px;background:rgba(127,127,127,.3);border-radius:5px;overflow:hidden}.race .bar span{display:block;height:100%;background:#22c55e}'
  +'.passage{font:1.15rem/1.6 ui-monospace,monospace;background:rgba(127,127,127,.15);padding:12px;border-radius:8px;width:min(680px,100%)}.passage .ok{color:#22c55e}.passage .bad{background:#dc2626;color:#fff}.raceInput{width:min(680px,100%);font:1.1rem ui-monospace,monospace;padding:10px}'
  +'.mancala{display:flex;gap:8px;align-items:stretch;background:#7c4a1e;padding:10px;border-radius:40px;max-width:100%;overflow-x:auto}.mancala .pits{display:grid;gap:8px}.mancala .row6{display:flex;gap:6px}'
@@ -18011,9 +18335,9 @@ const GAMES={ttt:['Tic-Tac-Toe','','2 players'],c4:['Connect 4','','2 players'],
   cards:['Goop Cards','','2–4 players · match colours and symbols'],trivia:['Trivia night','','2–8 players · 10 questions'],typing:['Typing race','','2–8 players'],
   draw:['Draw and guess','','2–8 players · one draws, the others guess'],mafia:['Mafia','','4–10 players · find the hidden mafia'],
   reversi:['Reversi','','2 players · flip your opponent’s pieces'],words:['Word chain','','2–8 players · last letter starts the next word'],spy:['Spy words','','4–8 players · two teams, one-word clues'],
-  liars:['Liar’s dice','','2–6 players · bid or call liar'],golf:['Mini golf','','2–4 players · 9 holes'],pool:['8-ball pool','','2 players']};
+  liars:['Liar’s dice','','2–6 players · bid or call liar'],golf:['Mini golf','','2–4 players · 9 holes'],pool:['8-ball pool','','2 players'],quiz:['Host a quiz','','Up to 30 players · your own questions']};
 // Tiles in Built-in games that open a game directly.
-window.goopDuelTiles={'Online chess':'chess','Online checkers':'checkers','Battleship':'ships','Goop Cards':'cards','Trivia night':'trivia','Typing race':'typing','Mancala':'mancala','Dots and Boxes':'dots','Draw and guess':'draw','Mafia':'mafia','Reversi':'reversi','Word chain':'words','Spy words':'spy','Liar’s dice':'liars','Mini golf':'golf','8-ball pool':'pool'};
+window.goopDuelTiles={'Online chess':'chess','Online checkers':'checkers','Battleship':'ships','Goop Cards':'cards','Trivia night':'trivia','Typing race':'typing','Mancala':'mancala','Dots and Boxes':'dots','Draw and guess':'draw','Mafia':'mafia','Reversi':'reversi','Word chain':'words','Spy words':'spy','Liar’s dice':'liars','Mini golf':'golf','8-ball pool':'pool','Host a quiz':'quiz'};
 window.goopPrograms['game-duel']=function(root,signal){
   const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e;};
   const button=(l,f,c)=>{const b=el('button',l,c);b.type='button';b.onclick=f;return b;};
@@ -18032,7 +18356,7 @@ window.goopPrograms['game-duel']=function(root,signal){
     const save=()=>{try{localStorage.setItem('goop-party-name',name.value.trim()||'Player')}catch{}};
     const code=el('input');code.placeholder='Friend’s code';code.maxLength=6;code.style.textTransform='uppercase';code.style.width='9em';
     info=el('p',msg);
-    const create=game=>async()=>{save();try{const d=await call('',{game,name:name.value.trim()});me={id:d.id,key:d.key,seat:0};state=d;play();}catch(e){info.textContent=e.message;}};
+    const create=game=>async()=>{save();if(game==='quiz'){quizEditor(name.value.trim());return;}try{const d=await call('',{game,name:name.value.trim()});me={id:d.id,key:d.key,seat:0};state=d;play();}catch(e){info.textContent=e.message;}};
     const join=async()=>{save();const id=code.value.trim().toUpperCase();if(!/^[A-F0-9]{6}$/.test(id)){info.textContent='Codes are 6 letters and numbers, like 3FA9C2.';return;}
       try{const d=await call('/'+id+'/join',{name:name.value.trim()});me={id,key:d.key,seat:d.seat};state=d;play();}catch(e){info.textContent=e.message;}};
     const nameRow=el('div',null,'row');nameRow.append(el('span','Your name'),name);
@@ -18043,16 +18367,52 @@ window.goopPrograms['game-duel']=function(root,signal){
     const hash=location.hash.match(/^#duel\/([A-F0-9]{6})$/i);if(hash){code.value=hash[1].toUpperCase();}
     if(preset)grid.querySelector('.primary')?.focus();
   }
+  // Host a quiz: write questions (kept on this device), then host them for up to 30 friends.
+  const readQuizzes=()=>{try{const q=JSON.parse(localStorage.getItem('goop-quizzes')||'[]');return Array.isArray(q)?q:[]}catch{return []}};
+  const writeQuizzes=q=>{try{localStorage.setItem('goop-quizzes',JSON.stringify(q.slice(0,20)))}catch{}};
+  function quizEditor(host,index=-1){
+    clearInterval(timer);
+    const all=readQuizzes();let quiz=index>=0&&all[index]?JSON.parse(JSON.stringify(all[index])):{title:'',questions:[{q:'',answers:['',''],right:0,secs:20}]};
+    const msg=el('p');
+    const saved=el('div',null,'row');
+    all.forEach((qz,i)=>{saved.append(button((qz.title||'Untitled')+' ('+qz.questions.length+')',()=>quizEditor(host,i)));});
+    const title=el('input');title.placeholder='Quiz title';title.maxLength=60;title.value=quiz.title||'';title.className='qzTitle';
+    const list=el('div',null,'qzList');
+    const paint=()=>{list.replaceChildren();quiz.questions.forEach((q,qi)=>{
+      const card=el('div',null,'qzCard');const t=el('input');t.placeholder='Question '+(qi+1);t.maxLength=200;t.value=q.q;t.oninput=()=>{q.q=t.value;};
+      const head=el('div',null,'row');head.append(el('b',String(qi+1)),t);
+      const secs=el('select');for(const n of [10,20,30,60])secs.add(new Option(n+' seconds',n,false,n===q.secs));secs.onchange=()=>{q.secs=Number(secs.value);};
+      head.append(secs,button('Remove',()=>{quiz.questions.splice(qi,1);if(!quiz.questions.length)quiz.questions.push({q:'',answers:['',''],right:0,secs:20});paint();}));
+      card.append(head);
+      q.answers.forEach((a,ai)=>{const row=el('label',null,'row qzAns');const r=el('input');r.type='radio';r.name='qz'+qi;r.checked=q.right===ai;r.title='The right answer';r.onchange=()=>{q.right=ai;};
+        const inp=el('input');inp.placeholder='Answer '+(ai+1);inp.maxLength=80;inp.value=a;inp.oninput=()=>{q.answers[ai]=inp.value;};row.append(r,inp);
+        if(q.answers.length>2)row.append(button('×',()=>{q.answers.splice(ai,1);if(q.right>=q.answers.length)q.right=0;paint();}));card.append(row);});
+      if(q.answers.length<4)card.append(button('Add answer',()=>{q.answers.push('');paint();}));
+      list.append(card);});};
+    paint();
+    const clean=()=>{quiz.title=title.value.trim();const qs=quiz.questions.map(q=>({q:q.q.trim(),answers:q.answers.map(a=>a.trim()),right:q.right,secs:q.secs||20}));
+      for(const [i,q] of qs.entries()){if(!q.q)return 'Question '+(i+1)+' needs some text.';if(q.answers.filter(Boolean).length<2)return 'Question '+(i+1)+' needs at least 2 answers.';if(!q.answers[q.right])return 'Pick the right answer for question '+(i+1)+'.';}
+      return qs.map(q=>{const keep=q.answers.map((a,k)=>[a,k]).filter(x=>x[0]);return {q:q.q,answers:keep.map(x=>x[0]),right:keep.findIndex(x=>x[1]===q.right),secs:q.secs};});};
+    const store=()=>{const qs=clean();if(typeof qs==='string'){msg.textContent=qs;return null;}const keep={title:quiz.title||'Quiz',questions:qs};const list2=readQuizzes();if(index>=0&&list2[index])list2[index]=keep;else{list2.unshift(keep);index=0;}writeQuizzes(list2);return keep;};
+    const actions=el('div',null,'row');
+    actions.append(button('Add question',()=>{if(quiz.questions.length>=30){msg.textContent='30 questions at most.';return;}quiz.questions.push({q:'',answers:['',''],right:0,secs:20});paint();}),
+      button('Save',()=>{if(store())msg.textContent='Saved on this device.';}),
+      button('Host this quiz',async()=>{const q=store();if(!q)return;try{const d=await call('',{game:'quiz',name:host,title:q.title,questions:q.questions});me={id:d.id,key:d.key,seat:0};state=d;play();}catch(e){msg.textContent=e.message;}},'primary'));
+    if(index>=0)actions.append(button('Delete',()=>{if(!confirm('Delete this quiz?'))return;const l=readQuizzes();l.splice(index,1);writeQuizzes(l);quizEditor(host);}));
+    actions.append(button('Back',()=>lobby()));
+    box.replaceChildren(el('h2','Host a quiz'),el('p','Write your questions and mark the right answer. You host on your screen while friends answer on theirs. Quizzes are saved on this device.'),
+      ...(all.length?[el('p','Your quizzes'),saved]:[]),title,list,actions,msg);
+  }
   function play(){
     clearInterval(timer);draw();
-    const fast=['trivia','typing','draw','mafia','words'].includes(state.game);
+    const fast=['trivia','typing','draw','mafia','words','quiz'].includes(state.game);
     clearInterval(timer);timer=setInterval(async()=>{if(root.hidden||!me)return;try{const d=await call('/'+me.id+'?key='+me.key);
       // Draw and guess and Mafia update in place within a round, so a drawing or a half-typed message is not lost.
       if(d.game==='words'&&state.game==='words'&&d.seq===state.seq){state=d;live();return;}
       if(d.game===state.game&&(d.game==='draw'||d.game==='mafia')&&state.started&&d.started&&d.phase===state.phase&&d.winner===state.winner&&(d.round??d.day)===(state.round??state.day)){state=d;live();return;}
       // The typing race only rebuilds the screen when the race starts, ends or restarts, so the typing box keeps its text.
       if(d.game==='typing'&&state.started&&d.started&&d.text===state.text&&d.winner===state.winner){state=d;live();}
-      else if(d.seq!==state.seq||d.game==='trivia'){state=d;draw();}}catch(e){clearInterval(timer);lobby(e.message);}},fast?500:1000);
+      else if(d.seq!==state.seq||d.game==='trivia'||d.game==='quiz'){state=d;draw();}}catch(e){clearInterval(timer);lobby(e.message);}},fast?500:1000);
   }
   const names=()=>state.players.map((n,i)=>n||(i===1?'waiting…':'?'));
   function status(){
@@ -18074,7 +18434,7 @@ window.goopPrograms['game-duel']=function(root,signal){
     if(s.started&&s.winner!==null)actions.append(button('Play again',async()=>{try{state=await call('/'+me.id+'/rematch',{key:me.key});fleet=null;draw();}catch(e){info.textContent=e.message;}}));
     if(s.started&&s.winner===null&&s.max===2&&['chess','checkers','ships'].includes(s.game))actions.append(button('Resign',()=>{if(confirm('Give up this round?'))void send({resign:true});}));
     if(me.seat===0&&(!s.started||s.winner!==null)){
-      const sel=el('select');for(const [id,[l]] of Object.entries(GAMES))sel.add(new Option(l,id,false,id===s.game));
+      const sel=el('select');for(const [id,[l]] of Object.entries(GAMES))if(id!=='quiz'||s.game==='quiz')sel.add(new Option(l,id,false,id===s.game));
       const swap=async data=>{try{state=await call('/'+me.id+'/switch',{key:me.key,...data});fleet=null;pick=null;draw();if(data.random)info.textContent='The roulette picked '+GAMES[state.game][0]+'!';}catch(e){info.textContent=e.message;}};
       sel.onchange=()=>void swap({game:sel.value});sel.title='Change the game for everyone in this room';
       const roll=button('Game roulette',()=>void swap({random:true}));roll.title='Pick a random game that fits everyone here';
@@ -18169,6 +18529,21 @@ window.goopPrograms['game-duel']=function(root,signal){
       const ans=el('div',null,'answers');
       s.options.forEach((o,k)=>{const b=button(o,()=>void send({answer:k}));if(s.reveal){b.disabled=true;if(k===s.reveal.answer)b.classList.add('right');else if(k===s.mine)b.classList.add('wrong');}else if(s.mine!==null){b.disabled=true;if(k===s.mine)b.classList.add('primary');}ans.append(b);});
       wrap.append(ans,t);return wrap;
+    },
+    quiz:s=>{
+      const wrap=el('div',null,'duel');
+      const order=s.points.map((p,i)=>[p,i]).filter(x=>x[1]!==0).sort((a,b)=>b[0]-a[0]);
+      const t=el('table',null,'ptable');for(const [p,i] of order){const tr=el('tr');tr.append(el('td',s.players[i]+(s.answered.includes(i)&&s.phase==='question'?' (answered)':'')),el('td',String(p)));t.append(tr);}
+      if(s.phase==='done'){const top=order[0];wrap.append(el('h3',s.title+': final scores'),...(top?[el('p',s.players[top[1]]+' wins with '+top[0]+' points.')]:[]),t);return wrap;}
+      const players=s.players.filter(Boolean).length-1;
+      wrap.append(el('p',s.title+' · question '+s.number+' of '+s.of+(s.phase==='question'?' · '+Math.ceil(s.left/1000)+'s':'')+(s.host&&s.phase==='question'?' · '+s.answered.length+' of '+players+' answered':'')),el('h3',s.question));
+      const ans=el('div',null,'answers');
+      s.options.forEach((o,k)=>{const b=button(o+(s.reveal?' ('+s.reveal.counts[k]+')':''),()=>void send({answer:k}));
+        if(s.host||s.reveal)b.disabled=true;if(s.reveal){if(k===s.reveal.answer)b.classList.add('right');else if(k===s.mine)b.classList.add('wrong');}else if(s.mine!==null){b.disabled=true;if(k===s.mine)b.classList.add('primary');}ans.append(b);});
+      wrap.append(ans);
+      if(s.host&&s.phase==='question')wrap.append(button('Skip to the answer',()=>void send({skip:true})));
+      if(!s.host&&s.reveal)wrap.append(el('p',s.reveal.right.includes(s.seat)?'Right!':s.mine===null?'Too slow.':'Not this time.'));
+      wrap.append(t);return wrap;
     },
     typing:s=>{
       const wrap=el('div',null,'duel');
