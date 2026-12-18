@@ -10184,6 +10184,90 @@ function jsdelivrFix(value, base, blocked, gateway) {
     return (/\.(m?js|cjs|css|html?|json|wasm|svg|xml)$/i.test(m[4]) && gateway ? gateway + '/gh/' + tail : 'https://raw.githubusercontent.com/' + tail) + u.search;
   } catch { return value; }
 }
+// Runs inside the game: lets Goop's page send keys (on-screen controls), set the volume, take a picture of
+// the game and drive EmulatorJS (fast-forward, rewind, cheats). Messages come only from the page above.
+function goopGameBridge(rewind) {
+  if (rewind) {
+    // EmulatorJS reads its default options once at start; rewind costs memory, so it is only on when asked.
+    let opts;
+    try {
+      Object.defineProperty(window, 'EJS_defaultOptions', { configurable: true,
+        get: () => opts, set: v => { opts = Object.assign({ rewindEnabled: 'enabled' }, v || {}); } });
+      window.EJS_defaultOptions = {};
+    } catch {}
+  }
+  let volume = 1;
+  const gains = new WeakMap(), contexts = [];
+  try {
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (target, ...rest) {
+      if (target instanceof AudioDestinationNode) {
+        const ctx = target.context;
+        let g = gains.get(ctx);
+        if (!g) { g = ctx.createGain(); g.gain.value = volume; connect.call(g, target); gains.set(ctx, g); contexts.push(ctx); }
+        return connect.call(this, g, ...rest);
+      }
+      return connect.call(this, target, ...rest);
+    };
+  } catch {}
+  const setVolume = v => {
+    volume = Math.max(0, Math.min(1, Number(v)));
+    for (const ctx of contexts) { try { gains.get(ctx).gain.value = volume; } catch {} }
+    for (const m of document.querySelectorAll('audio,video')) { try { m.volume = volume; } catch {} }
+  };
+  document.addEventListener('play', e => { if (volume < 1 && e.target && 'volume' in e.target) try { e.target.volume = volume; } catch {} }, true);
+  const children = () => [...document.querySelectorAll('iframe')].map(f => f.contentWindow).filter(Boolean);
+  const key = (type, d) => {
+    const target = document.activeElement && document.activeElement !== document.body ? document.activeElement : (document.querySelector('canvas') || document.body);
+    const ev = new KeyboardEvent(type, { key: d.key, code: d.code, bubbles: true, cancelable: true });
+    for (const p of ['keyCode', 'which']) try { Object.defineProperty(ev, p, { get: () => d.keyCode }); } catch {}
+    target.dispatchEvent(ev);
+  };
+  const shot = () => new Promise(done => requestAnimationFrame(() => {
+    let best = null, area = 0;
+    for (const c of document.querySelectorAll('canvas')) { const a = c.width * c.height; if (a > area && c.offsetParent !== null) { best = c; area = a; } }
+    let data = '';
+    if (best) try { data = best.toDataURL('image/jpeg', 0.85); } catch {}
+    done(data && data.length > 3000 ? data : '');
+  }));
+  const emu = () => window.EJS_emulator;
+  addEventListener('message', async e => {
+    const d = e.data;
+    if (!d || typeof d !== 'object' || typeof d.goopBridge !== 'string') return;
+    // Answers from a game inside this game go on up to Goop's page.
+    if (e.source !== parent) { if (d.reply && parent !== window) parent.postMessage(d, '*'); return; }
+    const reply = x => parent.postMessage(Object.assign({ goopBridge: d.goopBridge, reply: true, id: d.id }, x), '*');
+    const pass = () => { for (const w of children()) try { w.postMessage(d, '*'); } catch {} };
+    if (d.goopBridge === 'keydown' || d.goopBridge === 'keyup') {
+      if (document.querySelector('canvas,embed,object,ruffle-player') || !children().length) key(d.goopBridge, d); else pass();
+    } else if (d.goopBridge === 'volume') { setVolume(d.value); pass(); }
+    else if (d.goopBridge === 'shot') {
+      const data = await shot();
+      if (data) reply({ data }); else if (children().length) pass(); else reply({ data: '' });
+    } else if (d.goopBridge === 'hello') {
+      if (emu() || window.EJS_player) reply({ emulator: true, rewind: !!(emu() && emu().rewindEnabled) });
+      else { reply({ emulator: false }); pass(); }
+    } else if (d.goopBridge === 'emu') {
+      const E = emu();
+      if (!E || !E.gameManager) { if (children().length) pass(); else reply({ ok: false, error: 'The emulator has not started yet.' }); return; }
+      try {
+        if (d.action === 'fast') { E.isFastForward = !!d.on; E.gameManager.toggleFastForward(d.on ? 1 : 0); }
+        else if (d.action === 'slow') { E.isSlowMotion = !!d.on; E.gameManager.toggleSlowMotion(d.on ? 1 : 0); }
+        else if (d.action === 'rewind') { if (!E.rewindEnabled) throw Error('Turn on rewind first. The game restarts once.'); E.gameManager.toggleRewind(d.on ? 1 : 0); }
+        else if (d.action === 'cheat') {
+          E.cheats = E.cheats || [];
+          E.cheats.push({ desc: String(d.desc || 'Cheat').slice(0, 60), checked: true, code: String(d.code).slice(0, 400), is_permanent: false });
+          if (E.updateCheatUI) E.updateCheatUI(); else E.gameManager.setCheat(E.cheats.length - 1, 1, String(d.code));
+          try { E.saveSettings && E.saveSettings(); } catch {}
+        } else if (d.action === 'cheats-off') {
+          E.cheats = []; if (E.updateCheatUI) E.updateCheatUI(); else E.gameManager.resetCheat();
+          try { E.saveSettings && E.saveSettings(); } catch {}
+        }
+        reply({ ok: true });
+      } catch (err) { reply({ ok: false, error: err.message }); }
+    }
+  });
+}
 // Runs inside the game: sends requests the game makes later (fetch, XHR, new scripts and images) the same way.
 function goopGameLinks(blocked, gateway, jsdelivrFix) {
   const fix = value => jsdelivrFix(String(value), document.baseURI, blocked, gateway);
@@ -10298,7 +10382,7 @@ async function gameDocument(source,signal,ancestors=[]) {
   }
   const shim = doc.createElement('script');
   shim.textContent = '('+isolatedGameStorage.toString()+')();('+goopGameLinks.toString()+')('+JSON.stringify(jsdelivrBlocked)+','+
-    JSON.stringify(gameGateway())+','+jsdelivrFix.toString()+');';
+    JSON.stringify(gameGateway())+','+jsdelivrFix.toString()+');('+goopGameBridge.toString()+')('+JSON.stringify(!!(()=>{try{return currentGame&&(JSON.parse(localStorage.getItem('goop-game-settings')||'{}')[currentGame.key+'|'+currentGame.game.name]||{}).rewind}catch{return false}})())+');';
   doc.head.insertBefore(shim,baseTag.nextSibling);
 
   // Some catalog files are launchers with a second HTML file beside them.
@@ -12810,6 +12894,8 @@ function buildMoreSettings(){
   row('Cursor',sel([['','Normal'],['big','Big arrow'],['goop','Goop dot'],['ring','Ring']],opts.cursor||'',v=>{opts.cursor=v;saveOpts();applyOptions();}));
   row('Click sounds',sel([['','Off'],['pop','Pop'],['tick','Tick'],['bloop','Bloop']],opts.clicks||'',v=>{opts.clicks=v;saveOpts();clickSound();}));
   const town=el('button','Change town','btn');town.type='button';town.onclick=setTown;row('Weather on Home',town);
+  const pad=el('input');pad.type='checkbox';try{pad.checked=localStorage.getItem('goop-pad-menu')!=='off';}catch{pad.checked=true;}pad.onchange=()=>{try{localStorage.setItem('goop-pad-menu',pad.checked?'on':'off');}catch{}};
+  row('Controller moves around Goop',pad,'With a game controller plugged in: D-pad or stick to move between buttons, A to press, B to go back, Start to search.');
   anchor.after(g);
 }
 try{const orig=buildExtrasSettings;buildExtrasSettings=function(){const r=orig.apply(this,arguments);buildMoreSettings();return r;};}catch{}
@@ -12818,6 +12904,464 @@ buildMoreSettings();applyOptions();
 // ---------- Home tools: the daily puzzle ----------
 (window.goopExtraTools=window.goopExtraTools||[]).push(['Daily puzzle','A new one every day',()=>openGame({source:'offline',name:'Goop Daily'})]);
 try{drawTools();}catch{}
+})();
+
+/* ===== Game extras: notes, want-to-finish list, play time, volume, big player, touch controls, pictures, emulator tools ===== */
+(function(){
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e;};
+const css=document.createElement('style');
+css.textContent='#goopTouchPad{position:fixed;left:0;right:0;bottom:0;z-index:2147483000;display:flex;justify-content:space-between;align-items:flex-end;padding:14px 18px calc(14px + env(safe-area-inset-bottom));pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none}'
+ +'#goopTouchPad .pad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:4px;pointer-events:auto}'
+ +'#goopTouchPad .acts{display:grid;grid-template-columns:repeat(2,68px);gap:10px;pointer-events:auto}'
+ +'#goopTouchPad button{border-radius:14px;border:2px solid rgba(255,255,255,.35);background:rgba(10,30,16,.55);color:#fff;font:600 15px system-ui;touch-action:none;backdrop-filter:blur(3px)}'
+ +'#goopTouchPad .acts button{height:68px;border-radius:50%}#goopTouchPad button.on{background:rgba(58,205,108,.7)}#goopTouchPad .hide{position:absolute;top:-34px;right:18px;height:30px;border-radius:9px;font-size:12px;pointer-events:auto;padding:0 10px}'
+ +'#goopGamePlayer.goopBig{position:fixed;inset:0;z-index:10040;background:#050b07;padding:8px;margin:0;display:flex;flex-direction:column;overflow:auto}#goopGamePlayer.goopBig .goop-game-stage{flex:1;min-height:0}#goopGamePlayer.goopBig iframe{height:100%!important;min-height:0!important}'
+ +'.gxPanel{display:grid;gap:10px}.gxPanel textarea{min-height:90px;width:100%;box-sizing:border-box}.gxRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.gxPanel h4{margin:6px 0 0}.gxShot{max-width:100%;border-radius:10px;border:1px solid var(--line,#333)}'
+ +'#goopMoviePanel.mini{inset:auto 16px 16px auto!important;width:min(400px,calc(100vw - 32px));padding:0!important;background:transparent!important;overflow:visible!important}'
+ +'#goopMoviePanel.mini .moviebox{padding:8px!important;border-radius:12px}#goopMoviePanel.mini #goopMovieDetails,#goopMoviePanel.mini #goopMovieControls,#goopMoviePanel.mini .partyPanel{display:none!important}#goopMoviePanel.mini .movieplayer{min-height:0!important;max-height:none!important;margin-top:6px!important}'
+ +'.skipIntro{position:absolute;right:14px;bottom:64px;z-index:3;padding:10px 16px!important;background:rgba(0,0,0,.75)!important;border:1px solid #fff!important;color:#fff;border-radius:9px;font-weight:600}'
+ +'.manga-reader.sepia img{filter:sepia(.55) brightness(.82) contrast(.95)}#goopMangaOverlay.sepiaBg,.sepiaBg{background:#1d1610!important}'
+ +'.goopPet svg{width:120px;height:120px;display:block;margin:0 auto}.goopPet .bar{height:8px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}.goopPet .bar span{display:block;height:100%;background:#3acd6c}'
+ +'@keyframes petHop{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}.goopPet svg.hop{animation:petHop .5s ease 2}'
+ +'.padFocus{outline:3px solid #ffd54a!important;outline-offset:2px}';
+document.head.append(css);
+const gameKey=g=>g.source+'|'+g.name;
+const inGame=()=>!!currentGame||String(document.body.dataset.page||'').startsWith('game-');
+let lastGame=null;
+// ---------- Bridge to the game frame ----------
+let bridgeSeq=0;const waits=new Map();
+addEventListener('message',e=>{const d=e.data;if(!d||typeof d!=='object'||!d.reply||typeof d.goopBridge!=='string')return;const f=$('goopGameFrame');if(!f||e.source!==f.contentWindow&&!isChildOf(e.source,f))return;const w=waits.get(d.id);if(w)w(d);});
+function isChildOf(src,f){try{let w=src;for(let i=0;i<4&&w;i++){if(w===f.contentWindow)return true;w=w.parent===w?null:w.parent;}}catch{}return false;}
+function toFrame(msg){const f=$('goopGameFrame');if(!f?.contentWindow||!currentGame)return false;try{f.contentWindow.postMessage(msg,'*');return true;}catch{return false;}}
+function ask(msg,ms=2500,want=d=>true){return new Promise(res=>{const id=++bridgeSeq;let best=null;const t=setTimeout(()=>{waits.delete(id);res(best);},ms);waits.set(id,d=>{best=d;if(want(d)){clearTimeout(t);waits.delete(id);res(d);}});if(!toFrame({...msg,id})){clearTimeout(t);waits.delete(id);res(null);}});}
+window.goopGameBridgeAsk=ask;
+
+// ---------- Play time ----------
+const PT='goop-playtime',PTW='goop-playtime-week';
+const weekId=()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.toISOString().slice(0,10);};
+setInterval(()=>{
+  if(document.hidden||!inGame())return;
+  const g=currentGame?{source:currentGame.key,name:currentGame.game.name}:lastGame?.source==='offline'?lastGame:null;if(!g)return;
+  const all=readJSON(PT,{}),k=gameKey(g);all[k]={source:g.source,name:g.name,secs:(all[k]?.secs||0)+15,last:Date.now()};
+  const keys=Object.keys(all);if(keys.length>400){keys.sort((a,b)=>all[a].last-all[b].last).slice(0,keys.length-400).forEach(x=>delete all[x]);}
+  writeJSON(PT,all);const w=readJSON(PTW,{});if(w.week!==weekId()){w.week=weekId();w.secs=0;w.games={};}w.secs+=15;w.games[k]=(w.games[k]||0)+15;writeJSON(PTW,w);
+},15000);
+const fmtTime=s=>s<60?'under a minute':s<3600?Math.round(s/60)+' min':(Math.floor(s/3600)+' h '+String(Math.round(s%3600/60)).padStart(2,'0')+' min');
+window.goopPlayTime=()=>{const a=readJSON(PT,{});return Object.values(a).sort((x,y)=>y.secs-x.secs);};
+function openPlayTime(){
+  const body=openDialog('Play time');const w=readJSON(PTW,{}),list=window.goopPlayTime();
+  body.append(el('p','This week: '+(w.week===weekId()?fmtTime(w.secs||0):'nothing yet')+'. All time: '+fmtTime(list.reduce((a,x)=>a+x.secs,0))+'. Counted while a game is open and on screen, on this device.','muted'));
+  if(!list.length){body.append(el('p','Play something and your time shows up here.'));return;}
+  const ol=el('ol');for(const x of list.slice(0,15)){const li=el('li');const b=btn(x.name,()=>{$('playerDialog').close();return openGame({source:x.source,name:x.name});});li.append(b,' '+fmtTime(x.secs));ol.append(li);}body.append(ol);
+  body.append(btn('Reset play time',()=>{if(confirm('Clear all play time on this device?')){writeJSON(PT,{});writeJSON(PTW,{});openPlayTime();}}));
+}
+
+// ---------- Want to finish ----------
+const BL='goop-backlog';
+const backlog=()=>{const v=readJSON(BL,{list:[],done:0});if(!Array.isArray(v.list))v.list=[];return v;};
+const inBacklog=g=>backlog().list.some(x=>gameKey(x)===gameKey(g));
+function toggleBacklog(g,done){const b=backlog();if(inBacklog(g)){b.list=b.list.filter(x=>gameKey(x)!==gameKey(g));if(done)b.done=(b.done||0)+1;}else b.list.unshift({source:g.source,name:g.name,at:Date.now()});b.list=b.list.slice(0,60);writeJSON(BL,b);drawBacklog();window.goopSyncList?.('backlog');}
+function drawBacklog(){
+  const sec=$('homeBacklog');if(!sec)return;const b=backlog();sec.hidden=!b.list.length;
+  sec.querySelector('h2').textContent='Want to finish'+(b.done?' · '+b.done+' done':'');
+  sec.querySelector('.shelf').replaceChildren(...b.list.map(x=>{const c=chip(x.name,'Tap to play · '+(x.source==='offline'?'Built-in':(sources[x.source]?.label||x.source)),()=>openGame({source:x.source,name:x.name}));return c;}));scheduleHomeLayout();
+}
+
+// ---------- Per-game settings ----------
+const GS='goop-game-settings';
+const gameSet=g=>readJSON(GS,{})[gameKey(g)]||{};
+function saveGameSet(g,patch){const all=readJSON(GS,{});const k=gameKey(g);all[k]={...(all[k]||{}),...patch};const ks=Object.keys(all);if(ks.length>300)delete all[ks[0]];writeJSON(GS,all);}
+function applyGameSet(g){
+  const s=gameSet(g);$('goopGamePlayer')?.classList.toggle('goopBig',!!s.big&&!!currentGame);
+  if(currentGame&&s.volume!=null)toFrame({goopBridge:'volume',value:s.volume});
+}
+
+// ---------- On-screen controls ----------
+const KEYS={ArrowUp:['ArrowUp',38],ArrowDown:['ArrowDown',40],ArrowLeft:['ArrowLeft',37],ArrowRight:['ArrowRight',39],w:['KeyW',87],a:['KeyA',65],s:['KeyS',83],d:['KeyD',68],' ':['Space',32],Enter:['Enter',13],z:['KeyZ',90],x:['KeyX',88],Shift:['ShiftLeft',16],e:['KeyE',69]};
+function sendKey(type,key){
+  const [code,keyCode]=KEYS[key]||['',0];
+  if(currentGame){toFrame({goopBridge:type,key,code,keyCode});return;}
+  const ev=new KeyboardEvent(type,{key,code,bubbles:true,cancelable:true});for(const p of ['keyCode','which'])try{Object.defineProperty(ev,p,{get:()=>keyCode});}catch{}
+  const t=document.activeElement&&document.activeElement.tagName!=='IFRAME'?document.activeElement:document.body;t.dispatchEvent(ev);
+  for(const f of document.querySelectorAll('iframe')){try{const d=f.contentDocument;if(d&&f.offsetParent){const e2=new (d.defaultView.KeyboardEvent)(type,{key,code,bubbles:true,cancelable:true});for(const p of ['keyCode','which'])try{Object.defineProperty(e2,p,{get:()=>keyCode});}catch{};(d.activeElement||d.body).dispatchEvent(e2);}}catch{}}
+}
+function touchControls(g){
+  const old=$('goopTouchPad');if(old){old.stop();return;}
+  const s=gameSet(g),layout=s.pad||'arrows',acts=s.acts||[' ','Enter'];
+  const pad=el('div');pad.id='goopTouchPad';const dpad=el('div',null,'pad'),right=el('div',null,'acts');
+  const dirs=layout==='wasd'?{up:'w',left:'a',right:'d',down:'s'}:{up:'ArrowUp',left:'ArrowLeft',right:'ArrowRight',down:'ArrowDown'};
+  const held=new Set();
+  const key=(b,k)=>{const down=e=>{e.preventDefault();if(held.has(b))return;held.add(b);b.classList.add('on');sendKey('keydown',k);b.setPointerCapture?.(e.pointerId);if(navigator.vibrate)try{navigator.vibrate(8);}catch{}};
+    const up=e=>{if(!held.has(b))return;held.delete(b);b.classList.remove('on');sendKey('keyup',k);};
+    b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('contextmenu',e=>e.preventDefault());return b;};
+  const cell=(label,k)=>k?key(el('button',label),k):el('span');
+  dpad.append(cell(''),cell('Up',dirs.up),cell(''),cell('Left',dirs.left),cell(''),cell('Right',dirs.right),cell(''),cell('Down',dirs.down),cell(''));
+  const names={' ':'Jump',Enter:'Enter',z:'Z',x:'X',Shift:'Shift',e:'E'};for(const k of acts)right.append(key(el('button',names[k]||k),k));
+  const hide=el('button','Hide controls','hide');hide.onclick=()=>pad.stop();
+  pad.append(dpad,right,hide);document.body.append(pad);
+  pad.stop=()=>{for(const b of held)b.dispatchEvent(new PointerEvent('pointerup'));pad.remove();removeEventListener('goop-game-closed',pad.stop);};
+  addEventListener('goop-game-closed',pad.stop);
+}
+
+// ---------- Pictures of the game ----------
+async function gamePicture(g){
+  let data='';
+  if(currentGame){const r=await ask({goopBridge:'shot'},3000,d=>!!d.data);data=r?.data||'';}
+  else{let best=null,area=0;for(const c of document.querySelectorAll('canvas')){const a=c.width*c.height;if(c.offsetParent&&a>area){best=c;area=a;}}try{data=best?best.toDataURL('image/jpeg',.85):'';}catch{}}
+  if(!data&&navigator.mediaDevices?.getDisplayMedia){
+    if(!confirm('This game draws in a way Goop cannot copy directly. Take the picture with your browser\'s screen share instead? Pick this tab when it asks.'))return;
+    const stream=await navigator.mediaDevices.getDisplayMedia({video:true,preferCurrentTab:true});
+    try{const v=el('video');v.srcObject=stream;v.muted=true;await v.play();await new Promise(r=>setTimeout(r,300));const c=el('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);data=c.toDataURL('image/jpeg',.85);}
+    finally{stream.getTracks().forEach(t=>t.stop());}
+  }
+  if(!data)throw Error('Could not take a picture of this game.');
+  const body=openDialog('Picture of '+g.name);const img=el('img',null,'gxShot');img.src=data;img.alt='Picture of '+g.name;
+  const blob=await (await fetch(data)).blob();const file=new File([blob],(g.name.replace(/[^\w-]+/g,'-')||'game')+'.jpg',{type:'image/jpeg'});
+  const save=el('a','Download','btn');save.href=URL.createObjectURL(blob);save.download=file.name;
+  body.append(img,el('div',null,'gxRow'));body.lastChild.append(btn('Post to chat',()=>{window.goopPendingPicture={file,caption:'Playing '+g.name};$('playerDialog').close();goopNavigate('chat');toast('Pick a channel. Goop will ask before it sends the picture.');}),save);
+}
+
+// ---------- Emulator tools ----------
+async function emulatorTools(g,box){
+  box.replaceChildren(el('p','Checking for an emulator…','muted'));
+  const r=await ask({goopBridge:'hello'},2500,d=>d.emulator);
+  if(!r?.emulator){box.replaceChildren(el('p','Fast-forward, rewind and cheat codes work in retro console games (NES, SNES, Game Boy, N64 and more) once they are running. Start the game, then open More again.','muted'));return;}
+  const out=el('p',null,'muted');const send=async(action,extra={})=>{const x=await ask({goopBridge:'emu',action,...extra},2500,d=>d.ok!=null);out.textContent=!x?'The game did not answer.':x.ok?'Done.':x.error;return x?.ok;};
+  const row=el('div',null,'gxRow');let fast=false,slow=false,rew=false;
+  const ff=btn('Fast-forward: off',async()=>{fast=!fast;if(await send('fast',{on:fast}))ff.textContent='Fast-forward: '+(fast?'on':'off');else fast=!fast;});
+  const sl=btn('Slow motion: off',async()=>{slow=!slow;if(await send('slow',{on:slow}))sl.textContent='Slow motion: '+(slow?'on':'off');else slow=!slow;});
+  row.append(ff,sl);
+  const rewindOn=!!gameSet(g).rewind;
+  const rw=btn('Hold to rewind',()=>{});
+  if(rewindOn&&r.rewind){rw.onclick=null;const start=e=>{e.preventDefault();if(!rew){rew=true;send('rewind',{on:true});}},stop=()=>{if(rew){rew=false;send('rewind',{on:false});}};rw.addEventListener('pointerdown',start);rw.addEventListener('pointerup',stop);rw.addEventListener('pointerleave',stop);row.append(rw);}
+  const rwSet=btn(rewindOn?'Turn rewind off':'Turn on rewind',()=>{saveGameSet(g,{rewind:!rewindOn});toast(rewindOn?'Rewind off. Restarting the game…':'Rewind on. Restarting the game… (uses more memory)');$('playerDialog').close();$('goopGameReload').click();});
+  row.append(rwSet);
+  const desc=el('input',null,'field');desc.placeholder='Cheat name (e.g. Infinite lives)';desc.maxLength=60;
+  const code=el('input',null,'field');code.placeholder='Code (Game Genie, Action Replay or GameShark)';code.maxLength=400;
+  const cheats=el('div',null,'gxRow');
+  cheats.append(desc,code,btn('Add cheat',async()=>{if(!code.value.trim())throw Error('Type a cheat code first.');if(await send('cheat',{desc:desc.value.trim()||'Cheat',code:code.value.trim()})){const saved=gameSet(g).cheats||[];saved.push({desc:desc.value.trim()||'Cheat',code:code.value.trim()});saveGameSet(g,{cheats:saved.slice(-20)});desc.value=code.value='';}}),
+    btn('Remove all cheats',async()=>{if(await send('cheats-off'))saveGameSet(g,{cheats:[]});}));
+  box.replaceChildren(row,el('h4','Cheat codes'),el('p','Find codes for your game online (search the game name plus "Game Genie" or "GameShark"). Several codes can go on one line separated by +.','muted'),cheats,out);
+}
+
+// ---------- The "More" panel on every game ----------
+function gameMore(g){
+  const body=openDialog(g.name);const p=el('div',null,'gxPanel');body.append(p);
+  const pt=readJSON(PT,{})[gameKey(g)];p.append(el('p','You have played this for '+(pt?fmtTime(pt.secs):'no time yet')+' on this device.','muted'));
+  const row=el('div',null,'gxRow');
+  const bl=btn(inBacklog(g)?'Finished it':'Want to finish',()=>{const was=inBacklog(g);toggleBacklog(g,was);bl.textContent=was?'Want to finish':'Finished it';toast(was?'Nice! Marked as finished.':'Added to Want to finish on Home.');});
+  row.append(bl,btn('More like this',()=>moreLikeThis(g)),btn('Touch controls',()=>{$('playerDialog').close();touchControls(g);}),btn('Take a picture',()=>{$('playerDialog').close();return gamePicture(g);}),btn('Play time',openPlayTime));
+  p.append(row);
+  // Notes
+  p.append(el('h4','Your notes'));const notes=el('textarea',null,'field');notes.placeholder='Codes, tips, where you left off…';notes.maxLength=4000;
+  const NK='goop-game-notes',all=readJSON(NK,{});notes.value=all[gameKey(g)]||'';let t=0;
+  notes.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{const a=readJSON(NK,{});if(notes.value.trim())a[gameKey(g)]=notes.value;else delete a[gameKey(g)];writeJSON(NK,a);},400);};p.append(notes);
+  // Settings for this game
+  const s=gameSet(g);p.append(el('h4','Settings for this game'));
+  if(g.source!=='offline'){
+    const vol=el('input');vol.type='range';vol.min='0';vol.max='100';vol.value=String(Math.round((s.volume??1)*100));vol.setAttribute('aria-label','Game volume');
+    const vl=el('span',vol.value+'%');vol.oninput=()=>{vl.textContent=vol.value+'%';const v=Number(vol.value)/100;toFrame({goopBridge:'volume',value:v});saveGameSet(g,{volume:v});};
+    const vr=el('label',null,'gxRow');vr.append('Volume ',vol,vl);p.append(vr);
+    const big=el('input');big.type='checkbox';big.checked=!!s.big;big.onchange=()=>{saveGameSet(g,{big:big.checked});applyGameSet(g);};
+    const br=el('label',null,'gxRow');br.append(big,' Open this game in the big player (fills the window, Esc or "Small player" to leave)');p.append(br);
+  }
+  const lay=el('select',null,'field');[['arrows','Arrow keys'],['wasd','WASD']].forEach(([v,l])=>lay.add(new Option(l,v)));lay.value=s.pad||'arrows';lay.onchange=()=>saveGameSet(g,{pad:lay.value});
+  const btns=el('select',null,'field');[[' ,Enter','Jump (Space) and Enter'],[' ,z,x','Space, Z and X'],['z,x','Z and X'],[' ,Shift','Space and Shift'],[' ,e','Space and E']].forEach(([v,l])=>btns.add(new Option(l,v)));btns.value=(s.acts||[' ','Enter']).join(',');btns.onchange=()=>saveGameSet(g,{acts:btns.value.split(',')});
+  const lr=el('label',null,'gxRow');lr.append('Touch controls: move with ',lay,' buttons ',btns);p.append(lr);
+  if(g.source!=='offline'){const emu=el('div');p.append(el('h4','Retro game tools'),emu);void emulatorTools(g,emu);}
+}
+// Add the More button to every game's toolbar.
+const baseGameTools=gameTools;
+gameTools=function(host,g,error){
+  baseGameTools(host,g,error);lastGame={source:g.source,name:g.name};
+  const bar=host.querySelector('.gameActions');if(!bar)return;
+  const more=btn('More',()=>gameMore(g));more.title='Notes, Want to finish, volume, touch controls, pictures and retro game tools';
+  const tip=bar.querySelector('.controlsTip');tip?bar.insertBefore(more,tip):bar.append(more);
+  if(matchMedia('(pointer:coarse)').matches){const tc=btn('Touch controls',()=>touchControls(g));tip?bar.insertBefore(tc,tip):bar.append(tc);}
+  if(g.source!=='offline'){
+    const small=btn('Small player',()=>{saveGameSet(g,{big:false});applyGameSet(g);});small.className+=' gxSmall';small.hidden=!gameSet(g).big;bar.prepend(small);
+  }
+  applyGameSet(g);
+};
+// Re-apply per-game settings once the game frame loads, and announce when a game closes.
+{
+  const f=$('goopGameFrame');
+  f?.addEventListener('load',()=>{if(!currentGame)return;const g={source:currentGame.key,name:currentGame.game.name};const s=gameSet(g);if(s.volume!=null)setTimeout(()=>toFrame({goopBridge:'volume',value:s.volume}),500);
+    for(const c of s.cheats||[])setTimeout(()=>ask({goopBridge:'emu',action:'cheat',desc:c.desc,code:c.code},2000,d=>d.ok),8000);});
+  const baseClose=closeCatalogGame;closeCatalogGame=function(){$('goopGamePlayer')?.classList.remove('goopBig');const r=baseClose.apply(this,arguments);dispatchEvent(new Event('goop-game-closed'));return r;};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('goopGamePlayer')?.classList.contains('goopBig')&&!document.fullscreenElement){$('goopGamePlayer').classList.remove('goopBig');}});
+  addEventListener('hashchange',()=>{if(!String(location.hash).includes('game'))$('goopTouchPad')?.stop();});
+}
+
+// ---------- More like this ----------
+async function likeList(seed,limit=12){
+  const data=await gameTags().catch(()=>null);const tags=data?.tags||{};
+  const played=new Set(readJSON(EVER_PLAYED_KEY,[]));
+  const seedTags=new Map();
+  for(const g of seed){for(const t of tags[g.source+':'+g.name]||[])seedTags.set(t,(seedTags.get(t)||0)+1);}
+  const seedIds=new Set(seed.map(g=>g.source+':'+g.name));const scored=[];
+  for(const [id,ts] of Object.entries(tags)){if(seedIds.has(id))continue;const i=id.indexOf(':');const g={source:id.slice(0,i),name:id.slice(i+1)};if(!sources[g.source]&&g.source!=='offline')continue;
+    let sc=0;for(const t of ts)sc+=seedTags.get(t)||0;if(!sc)continue;if(played.has(g.source+'|'+g.name))sc-=0.5;scored.push([sc+Math.random()*0.3,g,ts]);}
+  scored.sort((a,b)=>b[0]-a[0]);return scored.slice(0,limit).map(([,g,ts])=>({...g,tags:ts}));
+}
+async function moreLikeThis(g){
+  const body=openDialog('More like '+g.name);body.append(el('p','Looking…','muted'));
+  const list=await likeList([g]);body.replaceChildren();
+  if(!list.length){body.append(el('p','No tagged games are like this one yet. Tag games with the Tags button so Goop can match them.','muted'));return;}
+  const shelf=el('div',null,'shelf');shelf.append(...list.map(x=>chip(x.name,x.tags.slice(0,3).join(' · '),()=>{$('playerDialog').close();return openGame({source:x.source,name:x.name});})));body.append(shelf);
+}
+async function drawLikeRow(){
+  const sec=$('homeLikeThis');if(!sec)return;
+  const top=window.goopPlayTime().slice(0,4).map(x=>({source:x.source,name:x.name}));const seed=top.length?top:recent.slice(0,4);
+  if(!seed.length){sec.hidden=true;return;}
+  const list=await likeList(seed,10).catch(()=>[]);sec.hidden=!list.length;
+  sec.querySelector('.shelf').replaceChildren(...list.map(x=>chip(x.name,'Like '+seed[0].name,()=>openGame({source:x.source,name:x.name}))));scheduleHomeLayout();
+}
+
+// ---------- Bundles: themed packs from the community's game tags ----------
+const BUNDLES=[['2 player','2-player couch','Games for two on one keyboard or online'],['quick','Under 5 minutes','Quick games for a short break'],['puzzle','Puzzle pack','Think it through'],['racing','Racing pack','Go fast'],['shooting','Action pack','Aim and shoot'],['sports','Sports pack','Ball games and more'],['hard','Hard mode','For when you want a challenge'],['relaxing','Rainy day','Calm games to take your time with'],['retro','Retro pack','Classic consoles in your browser'],['horror','Spooky pack','Play with the lights on']];
+const FB='goop-bundles-followed';
+async function bundleGames(tag){const d=await gameTags().catch(()=>null);return Object.entries(d?.tags||{}).filter(([,ts])=>ts.includes(tag)).map(([id])=>{const i=id.indexOf(':');return {source:id.slice(0,i),name:id.slice(i+1)};}).filter(g=>sources[g.source]||g.source==='offline');}
+async function openBundles(){
+  const body=openDialog('Game bundles');body.append(el('p','Themed packs built from the tags players add. Follow one to keep it on Home.','muted'));
+  const d=await gameTags().catch(()=>null);const choices=new Set(d?.choices||[]);const followed=new Set(readJSON(FB,[]));
+  const known=BUNDLES.filter(([t])=>!choices.size||choices.has(t));
+  for(const c of choices)if(!known.some(([t])=>t===c))known.push([c,c.charAt(0).toUpperCase()+c.slice(1)+' pack','Tagged "'+c+'" by players']);
+  for(const [tag,title,blurb] of known){
+    const games=await bundleGames(tag);const row=el('div',null,'gxPanel');const head=el('div',null,'gxRow');
+    head.append(el('strong',title+' ('+games.length+')'));
+    const f=btn(followed.has(tag)?'Following':'Follow',()=>{const s=new Set(readJSON(FB,[]));s.has(tag)?s.delete(tag):s.add(tag);writeJSON(FB,[...s]);f.textContent=s.has(tag)?'Following':'Follow';drawBundleRows();});
+    head.append(f);row.append(head,el('small',blurb,'muted'));
+    const shelf=el('div',null,'shelf');shelf.append(...games.slice(0,8).map(g=>chip(g.name,title,()=>{$('playerDialog').close();return openGame(g);})));if(games.length)row.append(shelf);body.append(row);
+  }
+}
+async function drawBundleRows(){
+  const followed=readJSON(FB,[]);
+  for(const s of document.querySelectorAll('section[id^="homeBundle-"]'))if(!followed.includes(s.dataset.tag)){s.hidden=true;}
+  for(const tag of followed){
+    const id='homeBundle-'+tag.replace(/[^a-z0-9]+/gi,'_');const b=BUNDLES.find(([t])=>t===tag);const title=b?b[1]:tag+' pack';
+    if(!HOME_ROWS[id])HOME_ROWS[id]=title;const sec=homeSection(id,title,'homeBacklog');sec.dataset.tag=tag;
+    const games=(await bundleGames(tag)).sort(()=>Math.random()-.5).slice(0,10);sec.hidden=!games.length;
+    sec.querySelector('.shelf').replaceChildren(...games.map(g=>chip(g.name,title,()=>openGame(g))));
+  }
+  scheduleHomeLayout();
+}
+
+// ---------- Goop pet ----------
+const PET='goop-pet';
+function petData(){
+  const p=readJSON(PET,{});if(!p.name)p.name='Blob';if(!p.color)p.color='#3acd6c';if(!p.born)p.born=Date.now();
+  const st=readJSON(STATS_KEY,{});const pt=window.goopPlayTime().reduce((a,x)=>a+x.secs,0);
+  const xp=Math.floor((st.plays||0)*4+pt/120+(readJSON('goop-challenge',{}).streak||0)*15+(p.pets||0)*1+Object.keys(st.got||{}).length*20+(p.days||0)*10);
+  const stages=[[0,'Egg'],[40,'Baby'],[200,'Kid'],[600,'Teen'],[1500,'Grown-up'],[4000,'Legend']];
+  let stage=0;for(let i=0;i<stages.length;i++)if(xp>=stages[i][0])stage=i;
+  const next=stages[stage+1]?.[0];const since=(Date.now()-(p.seen||Date.now()))/86400000;
+  const mood=since>3?'Missed you':since>1?'Hungry':p.fed&&Date.now()-p.fed<4*3600000?'Happy':'Okay';
+  return {p,xp,stage,stageName:stages[stage][1],next,prev:stages[stage][0],mood};
+}
+function petVisit(){const p=readJSON(PET,{});const today=new Date().toISOString().slice(0,10);if(p.day!==today){p.day=today;p.days=(p.days||0)+1;}p.seen=Date.now();writeJSON(PET,p);}
+function petSvg(d){
+  const c=d.p.color,s=d.stage,happy=d.mood==='Happy'||d.mood==='Okay';
+  if(s===0)return '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><ellipse cx="50" cy="56" rx="28" ry="34" fill="#f4f1e6" stroke="#222" stroke-width="3"/><path d="M30 50l8 6 8-6 8 6 8-6 8 6" fill="none" stroke="'+c+'" stroke-width="4"/></svg>';
+  const r=18+s*4,eye=s>=3?5:4;
+  return '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><ellipse cx="50" cy="'+(88)+'" rx="'+(r+4)+'" ry="5" fill="rgba(0,0,0,.25)"/>'
+    +'<path d="M'+(50-r)+' 86 Q'+(50-r)+' '+(86-r*2.1)+' 50 '+(86-r*2.1)+' Q'+(50+r)+' '+(86-r*2.1)+' '+(50+r)+' 86 Z" fill="'+c+'" stroke="#0b2212" stroke-width="3"/>'
+    +'<circle cx="'+(50-r/2.6)+'" cy="'+(86-r*1.2)+'" r="'+eye+'" fill="#0b2212"/><circle cx="'+(50+r/2.6)+'" cy="'+(86-r*1.2)+'" r="'+eye+'" fill="#0b2212"/>'
+    +(happy?'<path d="M'+(50-r/3)+' '+(86-r*0.75)+' Q50 '+(86-r*0.45)+' '+(50+r/3)+' '+(86-r*0.75)+'" fill="none" stroke="#0b2212" stroke-width="3" stroke-linecap="round"/>':'<path d="M'+(50-r/3)+' '+(86-r*0.6)+' Q50 '+(86-r*0.85)+' '+(50+r/3)+' '+(86-r*0.6)+'" fill="none" stroke="#0b2212" stroke-width="3" stroke-linecap="round"/>')
+    +(s>=5?'<path d="M'+(50-12)+' '+(86-r*2.1-2)+' l4 -14 8 8 8 -8 4 14z" fill="#ffd54a" stroke="#7a5b00" stroke-width="2"/>':s>=4?'<circle cx="50" cy="'+(86-r*2.1-6)+'" r="5" fill="#ffd54a"/>':'')+'</svg>';
+}
+function openPet(){
+  petVisit();const d=petData();const body=openDialog(d.p.name);const box=el('div',null,'goopPet gxPanel');
+  const pic=el('div');pic.innerHTML=petSvg(d);
+  const bar=el('div',null,'bar');const fill=el('span');fill.style.width=(d.next?Math.min(100,(d.xp-d.prev)/(d.next-d.prev)*100):100)+'%';bar.append(fill);
+  box.append(pic,el('p',d.stageName+' · '+d.mood+' · '+d.xp+' XP'+(d.next?' · '+(d.next-d.xp)+' XP to grow':' · fully grown')),bar,
+    el('p','Your pet grows when you play games, keep your daily challenge streak, earn achievements and come back each day. It lives on this device.','muted'));
+  const row=el('div',null,'gxRow');
+  row.append(btn('Pet',()=>{const p=readJSON(PET,{});p.pets=Math.min(500,(p.pets||0)+1);writeJSON(PET,p);const s=pic.querySelector('svg');s?.classList.remove('hop');void s?.getBoundingClientRect();s?.classList.add('hop');}),
+    btn('Feed',()=>{const p=readJSON(PET,{});p.fed=Date.now();p.seen=Date.now();writeJSON(PET,p);toast(d.p.name+' is happy.');openPet();}),
+    btn('Rename',()=>{const n=prompt('New name for your pet:',d.p.name);if(n&&n.trim()){const p=readJSON(PET,{});p.name=n.trim().slice(0,20);writeJSON(PET,p);openPet();}}));
+  const col=el('input');col.type='color';col.value=d.p.color;col.setAttribute('aria-label','Pet colour');col.onchange=()=>{const p=readJSON(PET,{});p.color=col.value;writeJSON(PET,p);openPet();};
+  row.append(col);box.append(row);body.append(box);
+}
+
+// ---------- Gamepad: move around Goop's menus ----------
+window.goopPadMenu=function(i){
+  if(i===undefined){try{if(localStorage.getItem('goop-pad-menu')==='off')return false;}catch{}return !inGame()&&!$('goopTouchPad');}
+  const dlg=document.querySelector('dialog[open]');const scope=dlg||document;
+  const all=[...scope.querySelectorAll('button,a[href],input,select,textarea,[tabindex]:not([tabindex="-1"]),summary')].filter(e=>{if(e.disabled||e.closest('[hidden],.hidden'))return false;const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden';});
+  let cur=document.activeElement&&all.includes(document.activeElement)?document.activeElement:null;
+  const mark=e=>{document.querySelectorAll('.padFocus').forEach(x=>x.classList.remove('padFocus'));e.classList.add('padFocus');e.focus({preventScroll:true});e.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});};
+  if(i>=12&&i<=15){
+    if(!cur){if(all[0])mark(all[0]);return;}
+    const a=cur.getBoundingClientRect(),ax=a.left+a.width/2,ay=a.top+a.height/2;const dx={14:-1,15:1}[i]||0,dy={12:-1,13:1}[i]||0;
+    let best=null,bd=Infinity;
+    for(const e of all){if(e===cur)continue;const b=e.getBoundingClientRect(),bx=b.left+b.width/2,by=b.top+b.height/2,vx=bx-ax,vy=by-ay;
+      const along=vx*dx+vy*dy;if(along<=4)continue;const across=Math.abs(vx*dy-vy*dx);const score=along+across*2.5;if(score<bd){bd=score;best=e;}}
+    if(best)mark(best);else window.scrollBy({top:dy*240,behavior:'smooth'});
+  }else if(i===0){if(cur){if(/^(INPUT|TEXTAREA)$/.test(cur.tagName)&&!/checkbox|radio|range|button|submit/.test(cur.type))cur.focus();else cur.click();}}
+  else if(i===1){if(dlg)dlg.close();else history.back();}
+  else if(i===9){const s=$('homeSearch');if(s){location.hash='#home';setTimeout(()=>{s.focus();mark(s);},200);}}
+};
+
+// ---------- Home rows and tools ----------
+setTimeout(()=>{try{
+  petVisit();
+  HOME_ROWS.homeBacklog='Want to finish';HOME_ROWS.homeLikeThis='More like this';
+  homeSection('homeBacklog','Want to finish','recents');homeSection('homeLikeThis','More like this','homeBacklog');
+  drawBacklog();void drawLikeRow();void drawBundleRows();
+  (window.goopExtraTools=window.goopExtraTools||[]).push(['Bundles','Themed game packs',openBundles],['Play time','Hours per game',openPlayTime],['Pet','Your Goop pet',openPet]);
+  drawTools();
+}catch(e){console.warn('Game extras:',e);}},0);
+})();
+
+/* ===== Media extras: movie mini player and skip intro, pick a movie for me, music sleep timer, radio mode and crossfade, manga auto-scroll and sepia ===== */
+(function(){
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e;};
+// ---------- Movies: mini player, picture-in-picture, skip intro ----------
+const INTRO='goop-intro-ends';
+function movieExtras(){
+  const panel=goopMovieOverlay;if(!panel||panel.dataset.extras)return;panel.dataset.extras='1';
+  const close=panel.querySelector('#goopMovieClose');const bar=close.parentElement;bar.style.gap='8px';
+  const mini=el('button','Mini player');mini.title='Keep watching in a small player while you use the rest of Goop';
+  mini.onclick=()=>{const on=!panel.classList.contains('mini');panel.classList.toggle('mini',on);mini.textContent=on?'Full size':'Mini player';};
+  const pip=el('button','Pop out');pip.title='Picture-in-picture: the video floats over other tabs and apps';
+  pip.onclick=async()=>{const v=panel.querySelector('#goopMovieVideo');if(!v||v.classList.contains('hidden')){goopMovieMessage('Start the video first.');return;}try{document.pictureInPictureElement?await document.exitPictureInPicture():await v.requestPictureInPicture();}catch(e){goopMovieMessage('Pop out is not available here: '+e.message);}};
+  if(!document.pictureInPictureEnabled)pip.hidden=true;
+  bar.prepend(mini,pip);
+  const video=panel.querySelector('#goopMovieVideo');let skip=null,skippedAt=0,from=0;
+  const showId=()=>goopLastMovie&&goopLastMovie.type==='tv'?String(goopLastMovie.id):'';
+  video.addEventListener('timeupdate',()=>{
+    const id=showId(),t=video.currentTime;const ends=readJSON(INTRO,{});const end=ends[id];
+    const want=id&&t>=8&&t<(end?end-2:300)&&!video.paused;
+    if(want&&!skip){skip=el('button','Skip intro','skipIntro');skip.type='button';skip.onclick=()=>{const e=readJSON(INTRO,{})[showId()];from=video.currentTime;video.currentTime=e&&e>from?e:from+85;skippedAt=Date.now();skip?.remove();skip=null;};video.parentElement.style.position='relative';video.parentElement.append(skip);}
+    else if(!want&&skip){skip.remove();skip=null;}
+  });
+  // If you nudge the time right after skipping, Goop remembers where this show's intro really ends.
+  video.addEventListener('seeked',()=>{const id=showId();if(!id||!skippedAt||Date.now()-skippedAt>20000||Date.now()-skippedAt<400)return;const t=video.currentTime;if(t>from+15&&t<from+240){const e=readJSON(INTRO,{});e[id]=Math.round(t);const ks=Object.keys(e);if(ks.length>200)delete e[ks[0]];writeJSON(INTRO,e);}});
+}
+const baseOpenMovie=goopOpenMovie;
+goopOpenMovie=async function(item){goopMoviePanel();movieExtras();return baseOpenMovie.apply(this,arguments);};
+window.goopOpenMovieItem=item=>goopOpenMovie(item);
+// ---------- Movies: pick for me ----------
+async function pickMovie(){
+  const body=openDialog('Pick a movie for me');
+  const type=el('select',null,'field');[['movie','A movie'],['tv','A TV show']].forEach(([v,l])=>type.add(new Option(l,v)));
+  const genre=el('select',null,'field');genre.add(new Option('Any genre',''));
+  const len=el('select',null,'field');[['','Any length'],['100','Under 1 h 40 min'],['120','Under 2 hours'],['150','Under 2 h 30 min']].forEach(([v,l])=>len.add(new Option(l,v)));
+  const out=el('div',null,'gxPanel');const row=el('div',null,'gxRow');
+  const fill=async()=>{genre.replaceChildren(new Option('Any genre',''));const g=await movieGenres().catch(()=>({}));for(const x of g[type.value]||[])genre.add(new Option(x.name,x.id));len.disabled=type.value==='tv';};
+  type.onchange=fill;await fill();
+  const go=btn('Pick for me',async()=>{
+    const b=apiBase('moviesBase');if(!b)throw Error('Set up a Movies server in Settings first.');
+    out.replaceChildren(el('p','Picking…','muted'));
+    await goopReady('movies',m=>{out.replaceChildren(el('p',m,'muted'));});
+    const at=p=>new URL(p,b.replace(/\/?$/,'/')).href;
+    const lists=await Promise.all([1,2,3].map(pg=>fetchJson(at('api/discover/'+type.value+'?'+(genre.value?'genre='+encodeURIComponent(genre.value)+'&':'')+'page='+pg)).catch(()=>({results:[]}))));
+    const seen=new Set();let pool=lists.flatMap(l=>l.results||[]).filter(r=>r&&r.id&&!seen.has(r.id)&&seen.add(r.id));
+    if(!pool.length)throw Error('Nothing came back. The Movies server may be starting; try again in a minute.');
+    pool=pool.sort(()=>Math.random()-.5);
+    let pick=null;
+    for(const r of pool.slice(0,8)){
+      if(!len.value||type.value==='tv'){pick=r;break;}
+      const d=await fetchJson(goopMovieAPI('/api/movie/'+r.id)).catch(()=>null);if(d?.runtime&&d.runtime<=Number(len.value)){pick={...r,runtime:d.runtime};break;}
+    }
+    if(!pick)throw Error('No match this time. Try again or pick a longer length.');
+    const title=pick.title||pick.name||'Title';
+    out.replaceChildren(el('h4',title),el('p',[(pick.release_date||pick.first_air_date||'').slice(0,4),pick.runtime?pick.runtime+' min':'',pick.vote_average?'Rated '+Number(pick.vote_average).toFixed(1):''].filter(Boolean).join(' · '),'muted'),el('p',String(pick.overview||'').slice(0,320)));
+    const r2=el('div',null,'gxRow');r2.append(btn('Watch it',()=>{$('playerDialog').close();return goopOpenMovie({...pick,media_type:type.value});}),btn('Pick again',()=>go.click()));out.append(r2);
+  });
+  row.append(type,genre,len,go);body.append(row,out);
+}
+window.goopPickMovie=pickMovie;
+// ---------- Music: sleep timer, radio mode, crossfade ----------
+const MO='goop-music-options';
+const mopts=()=>Object.assign({radio:false,fade:0},readJSON(MO,{}));
+let sleepAt=0,sleepTimer=0,fadeTimer=0,played=[];
+const setVol=v=>{try{goopYouTubePlayer?.setVolume?.(Math.round(v));}catch{}};
+const getVol=()=>{try{return goopYouTubePlayer?.getVolume?.()??100;}catch{return 100;}};
+function fadeTo(target,ms,done){clearInterval(fadeTimer);const start=getVol(),t0=Date.now();fadeTimer=setInterval(()=>{const k=Math.min(1,(Date.now()-t0)/ms);setVol(start+(target-start)*k);if(k>=1){clearInterval(fadeTimer);fadeTimer=0;done?.();}},80);}
+function startSleep(min){
+  clearTimeout(sleepTimer);sleepAt=min?Date.now()+min*60000:0;
+  if(min)sleepTimer=setTimeout(()=>{fadeTo(0,8000,()=>{try{goopYouTubePlayer?.pauseVideo?.();}catch{}setTimeout(()=>setVol(100),500);sleepAt=0;toast('Sleep timer: music stopped.');drawMusicExtras();});},Math.max(0,min*60000-8000));
+  drawMusicExtras();
+}
+let radioBusy=false;
+async function radioRefill(){
+  if(radioBusy||goopMusicQueue.length||!mopts().radio)return;const now=window.goopMusicNow;if(!now?.artist)return;radioBusy=true;
+  try{
+    const q=[now.artist,now.artist+' '+now.title.split(/[([-]/)[0]+' similar'];const hits=[];
+    for(const term of q){const r=await fetch(goopMusicURL('/api/music/search?q='+encodeURIComponent(term)+'&source=ytm&limit=12'),{cache:'no-store'});const d=await r.json().catch(()=>({}));hits.push(...(d.items||[]));}
+    const fresh=hits.map(songOf).filter(s=>s&&s.title&&!played.includes((s.title+'|'+s.artist).toLowerCase())&&(s.title+'|'+s.artist).toLowerCase()!==(now.title+'|'+now.artist).toLowerCase());
+    const uniq=[...new Map(fresh.map(s=>[(s.title+'|'+s.artist).toLowerCase(),s])).values()].sort(()=>Math.random()-.5).slice(0,3);
+    if(uniq.length&&!goopMusicQueue.length){goopMusicQueue.push(...uniq);const info=document.querySelector('#goopMusicOverlay [role=status]');if(info)info.textContent='Radio added '+uniq.length+' similar songs';}
+  }catch{}finally{radioBusy=false;}
+}
+setInterval(()=>{
+  const p=goopYouTubePlayer;if(!p?.getDuration||!document.getElementById('goopMusicOverlay'))return;
+  let d=0,t=0,state=-1;try{d=p.getDuration();t=p.getCurrentTime();state=p.getPlayerState();}catch{return;}
+  if(!d||state!==1)return;const left=d-t,o=mopts();
+  if(o.radio&&left<40)void radioRefill();
+  if(o.fade&&left<=o.fade&&left>0.5&&goopMusicQueue.length&&!fadeTimer)fadeTo(0,left*1000-300);
+  drawMusicExtras(true);
+},1000);
+const baseOpenMusic=goopOpenMusic;
+goopOpenMusic=async function(track){
+  try{const n=window.goopMusicNow;if(n?.title){played.unshift((n.title+'|'+n.artist).toLowerCase());played=played.slice(0,60);}}catch{}
+  clearInterval(fadeTimer);fadeTimer=0;
+  const r=await baseOpenMusic.apply(this,arguments);
+  musicExtras();
+  // Fade the new song in when crossfade is on.
+  if(mopts().fade){let tries=0;const w=setInterval(()=>{tries++;let s=-1;try{s=goopYouTubePlayer?.getPlayerState?.();}catch{}if(s===1){clearInterval(w);setVol(0);fadeTo(100,Math.min(4000,mopts().fade*1000));}else if(tries>40){clearInterval(w);setVol(100);}},250);}
+  else setTimeout(()=>setVol(100),1500);
+  return r;
+};
+function musicExtras(){
+  const ov=document.getElementById('goopMusicOverlay');if(!ov||ov.querySelector('.musicExtras'))return;
+  const box=el('div',null,'musicExtras gxRow');box.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px';
+  const sleep=el('select',null,'field');[['0','Sleep timer: off'],['15','Stop in 15 min'],['30','Stop in 30 min'],['60','Stop in 1 hour'],['90','Stop in 1.5 hours']].forEach(([v,l])=>sleep.add(new Option(l,v)));
+  sleep.onchange=()=>startSleep(Number(sleep.value));sleep.className='btn';
+  const radio=el('label');const rc=el('input');rc.type='checkbox';rc.checked=mopts().radio;rc.onchange=()=>{writeJSON(MO,{...mopts(),radio:rc.checked});if(rc.checked)void radioRefill();};radio.append(rc,' Radio mode');radio.title='When the queue runs out, keep playing similar songs';
+  const fade=el('select',null,'btn');[['0','Crossfade: off'],['3','Crossfade: 3 s'],['6','Crossfade: 6 s'],['10','Crossfade: 10 s']].forEach(([v,l])=>fade.add(new Option(l,v)));fade.value=String(mopts().fade||0);fade.onchange=()=>writeJSON(MO,{...mopts(),fade:Number(fade.value)});
+  const left=el('span',null,'sleepLeft');
+  box.append(sleep,radio,fade,left);
+  const actions=[...ov.querySelectorAll('section > div')].find(d=>d.querySelector('button')&&d.textContent.includes('Lyrics'));if(actions)actions.after(box);else ov.querySelector('section')?.append(box);
+  drawMusicExtras();
+}
+function drawMusicExtras(tick){
+  const ov=document.getElementById('goopMusicOverlay');const box=ov?.querySelector('.musicExtras');if(!box)return;
+  const s=box.querySelector('select');const left=box.querySelector('.sleepLeft');
+  if(sleepAt){const m=Math.max(0,Math.ceil((sleepAt-Date.now())/60000));left.textContent='Stops in '+m+' min';}else{left.textContent='';if(!tick&&s)s.value='0';}
+}
+// ---------- Manga: auto-scroll and sepia ----------
+const MG='goop-manga-extras';
+const baseRead=goopReadMangaChapter;
+goopReadMangaChapter=async function(){
+  const r=await baseRead.apply(this,arguments);
+  try{mangaExtras();}catch(e){console.warn(e);}
+  return r;
+};
+let scrollRaf=0;
+function mangaExtras(){
+  const content=document.getElementById('goopMangaContent');const bar=content?.querySelector('.manga-reader-bar');const reader=content?.querySelector('.manga-reader');if(!bar||!reader||bar.querySelector('.mangaAuto'))return;
+  const o=Object.assign({speed:0,sepia:false},readJSON(MG,{}));
+  const speed=el('select',null,'mangaAuto');speed.setAttribute('aria-label','Auto-scroll');[['0','Auto-scroll: off'],['25','Auto-scroll: slow'],['55','Auto-scroll: medium'],['100','Auto-scroll: fast']].forEach(([v,l])=>speed.add(new Option(l,v)));speed.value=String(o.speed||0);
+  const sep=el('button',o.sepia?'Sepia: on':'Sepia: off');sep.type='button';sep.title='Warmer, dimmer pages for reading at night';
+  const applySepia=on=>{reader.classList.toggle('sepia',on);goopMangaOverlay?.classList.toggle('sepiaBg',on);sep.textContent='Sepia: '+(on?'on':'off');};
+  sep.onclick=()=>{const v=!reader.classList.contains('sepia');applySepia(v);writeJSON(MG,{...readJSON(MG,{}),sepia:v});};
+  applySepia(!!o.sepia);
+  cancelAnimationFrame(scrollRaf);let last=0,acc=0,pauseUntil=0;
+  const loop=t=>{scrollRaf=requestAnimationFrame(loop);if(!reader.isConnected){cancelAnimationFrame(scrollRaf);return;}const v=Number(speed.value);
+    if(!v||reader.dataset.mode&&reader.dataset.mode!=='strip'||t<pauseUntil||document.hidden){last=t;return;}const dt=last?Math.min(100,t-last):16;last=t;acc+=v*dt/1000;
+    if(acc>=1){const sc=goopMangaOverlay;const before=sc.scrollTop;sc.scrollTop+=Math.floor(acc);acc-=Math.floor(acc);if(sc.scrollTop===before&&before>0){speed.value='0';}}};
+  const pause=()=>{pauseUntil=performance.now()+2500;};
+  goopMangaOverlay.addEventListener('wheel',pause,{passive:true});goopMangaOverlay.addEventListener('touchstart',pause,{passive:true});
+  speed.onchange=()=>{writeJSON(MG,{...readJSON(MG,{}),speed:Number(speed.value)});};
+  scrollRaf=requestAnimationFrame(loop);
+  bar.append(speed,sep);
+}
+// ---------- Buttons on the Movies screen ----------
+const baseOpenCategory=openCategory;
+openCategory=function(id){const r=baseOpenCategory.apply(this,arguments);if(id==='movies'&&!$('categoryTools').querySelector('.pickMovie')){const b=btn('Pick for me',pickMovie);b.classList.add('pickMovie');b.title='A random movie or show by genre and length';$('categoryTools').append(b);}return r;};
 })();
 function customizeHome(){
   const body=openDialog('Customize Home');
@@ -12976,8 +13520,10 @@ addEventListener('goop-game-of-day',e=>{if(e.detail)setTimeout(()=>gameOfDayPopu
       p.buttons.forEach((b,i)=>{if(b.pressed&&MAP[i])now.add(i);});
       const [x=0,y=0]=p.axes;if(y<-.5)now.add(12);if(y>.5)now.add(13);if(x<-.5)now.add(14);if(x>.5)now.add(15);
     }
-    for(const i of now)if(!held.has(i)){held.set(i,1);send('keydown',MAP[i]);}
-    for(const i of [...held.keys()])if(!now.has(i)){held.delete(i);send('keyup',MAP[i]);}
+    // Outside games the controller moves around Goop itself: D-pad to move, A to press, B to go back.
+    const menu=!!window.goopPadMenu?.();
+    for(const i of now)if(!held.has(i)){held.set(i,menu?2:1);if(menu)window.goopPadMenu(i);else send('keydown',MAP[i]);}
+    for(const i of [...held.keys()])if(!now.has(i)){const was=held.get(i);held.delete(i);if(was===1)send('keyup',MAP[i]);}
     raf=requestAnimationFrame(frame);
   }
   addEventListener('gamepadconnected',e=>{if(!on())return;if(!warned){warned=true;toast('Controller connected. D-pad or stick = arrows, A = Space, B = Esc, Start = Enter.');}if(!raf)raf=requestAnimationFrame(frame);});
@@ -15942,6 +16488,12 @@ async function shrinkPicture(file,side=0){
   throw Error('That picture is too large to send.');
 }
 pictureButton.onclick=()=>picturePicker.click();
+// A picture taken in a game (from its More menu) waits here until a channel is open, then Goop asks before sending it.
+{const pendingTimer=setInterval(()=>{const p=window.goopPendingPicture;if(!p)return;if(Date.now()-(p.at||(p.at=Date.now()))>120000){window.goopPendingPicture=null;return;}
+  if(!selection||busy||$('compose').hidden)return;if(pictureButton.hidden){window.goopPendingPicture=null;feedback('You need a role with the Send images permission to post pictures here.');return;}
+  window.goopPendingPicture=null;if(!confirm('Send your game picture to #'+(selection.name||'this channel')+'?'))return;
+  try{const dt=new DataTransfer();dt.items.add(p.file);picturePicker.files=dt.files;if(p.caption&&!$('text').value.trim())$('text').value=p.caption;picturePicker.onchange();}catch(e){feedback(e.message);}},1500);
+  signal.addEventListener('abort',()=>clearInterval(pendingTimer),{once:true});}
 picturePicker.onchange=async()=>{
   const file=picturePicker.files[0];picturePicker.value='';
   const room=selection?.id,v=version;
