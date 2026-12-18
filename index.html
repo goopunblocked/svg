@@ -12559,6 +12559,73 @@ void (async()=>{
     if(isAd(url)){if(noAds()||Date.now()-adLast()<adWait)return null;adMark();}
     return realOpen(url,...rest);
   };
+  // Ads never get in the way of the page. Some ad scripts lay an invisible link over everything, so hovering
+  // anywhere shows an ad address and a click goes to the ad, or catch every press so text boxes can't take a click.
+  // Ads are not cancelled, only made to wait: during the wait between ads, their invisible layers let hovers and
+  // clicks through to Goop, and a press on a text box always goes to the text box. When the wait is over, the
+  // next click anywhere else opens the ad as usual, and the wait starts again.
+  if(!window.goopAdGuard){window.goopAdGuard=true;try{
+    const textBox=el=>!!el&&el.nodeType===1&&(el.isContentEditable||/^(TEXTAREA|SELECT)$/.test(el.tagName)||el.tagName==='INPUT'&&!/^(button|submit|reset|checkbox|radio|range|color|file|image|hidden)$/i.test(el.type||''));
+    const waiting=()=>noAds()||Date.now()-adLast()<adWait;
+    // Code from an ad network shows its own web address in the call stack.
+    const fromAd=()=>{for(const m of String(new Error().stack||'').matchAll(/https?:\/\/[^\s)'"]+/g))if(isAd(m[0]))return true;return false;};
+    const adNodes=new Set(),wrapped=new WeakMap(),muted=new WeakSet();
+    const adLink=el=>el.nodeType===1&&(/^(A|AREA)$/.test(el.tagName)&&isAd(el.href)||el.tagName==='IFRAME'&&isAd(el.src));
+    const inAd=el=>{for(let n=el;n;n=n.parentElement)if(adNodes.has(n)||adLink(n))return true;return false;};
+    // A layer: something ad code put on the page, or an ad link or frame, that covers a large part of the window.
+    const big=el=>{const r=el.getBoundingClientRect();return r.width*r.height>=innerWidth*innerHeight*0.3;};
+    const layers=()=>{const out=new Set();for(const n of adNodes){if(!n.isConnected){adNodes.delete(n);continue;}out.add(n);}
+      for(const root of [document.documentElement,document.body])for(const n of root?root.children:[])if(adLink(n))out.add(n);
+      return [...out].filter(n=>n.isConnected&&(muted.has(n)||big(n)));};
+    const sweep=()=>{const off=waiting();for(const n of layers()){
+      if(off&&!muted.has(n)){n.style.setProperty('pointer-events','none','important');muted.add(n);}
+      else if(!off&&muted.has(n)){n.style.removeProperty('pointer-events');muted.delete(n);}}};
+    window.goopAdSweep=sweep;
+    const proto=EventTarget.prototype,realAdd=proto.addEventListener,realRemove=proto.removeEventListener;
+    const EVENTS=/^(pointer|mouse)(down|up|over|out|enter|leave|move)$|^touch(start|end)$|^(click|dblclick|auxclick|contextmenu|focus|blur|focusin|focusout|keydown|keypress|keyup|beforeinput|input)$/;
+    // An ad's own listeners skip text boxes, and during the wait they skip everything outside the ad itself.
+    proto.addEventListener=function(type,fn,opts){
+      if(fn&&EVENTS.test(String(type))&&fromAd()){
+        let w=wrapped.get(fn);
+        if(!w){w=function(e){const t=e.composedPath?.()[0]||e.target;if(textBox(t)||waiting()&&!inAd(t))return;return typeof fn==='function'?fn.call(this,e):fn.handleEvent?.(e);};wrapped.set(fn,w);}
+        return realAdd.call(this,type,w,opts);
+      }
+      return realAdd.call(this,type,fn,opts);
+    };
+    proto.removeEventListener=function(type,fn,opts){return realRemove.call(this,type,(fn&&wrapped.get(fn))||fn,opts);};
+    // Remember what ad code puts straight onto the page.
+    for(const [p,names] of [[Node.prototype,['appendChild','insertBefore']],[Element.prototype,['append','prepend','before','after','insertAdjacentElement']]]){
+      for(const name of names){const real=p[name];if(typeof real!=='function')continue;
+        p[name]=function(...args){
+          const top=this===document.body||this===document.documentElement||this.parentNode===document.body||this.parentNode===document.documentElement;
+          const ad=top&&fromAd();const out=real.apply(this,args);
+          if(ad){for(const a of args)if(a&&a.nodeType===1)adNodes.add(a);sweep();}
+          return out;
+        };}
+    }
+    // Ad code may not take the cursor out of a text box.
+    const realBlur=HTMLElement.prototype.blur;HTMLElement.prototype.blur=function(){if(textBox(this)&&fromAd())return;return realBlur.call(this);};
+    // A press on an ad layer that sits over a text box goes to the text box (the ad keeps waiting for the next press).
+    // A click that does reach an ad starts the wait.
+    let passing=false;
+    const boxUnder=e=>{const pt=e.touches?.[0]||e.changedTouches?.[0]||e;if(typeof pt.clientX!=='number')return null;
+      const under=document.elementsFromPoint(pt.clientX,pt.clientY).find(el=>!inAd(el));return textBox(under)?under:null;};
+    const pass=e=>{
+      const start=/down$|start$/.test(e.type),ad=inAd(e.target);
+      if(start){passing=false;if(!ad)return;const box=boxUnder(e);if(!box)return;passing=true;e.preventDefault();e.stopImmediatePropagation();box.focus();return;}
+      if(passing&&ad){e.preventDefault();e.stopImmediatePropagation();}
+      if(e.type==='click'){
+        // The ad opens, and the click still reaches what was under it.
+        // The wait starts once the click has finished, so the ad itself is not held back.
+        if(ad&&!passing&&!waiting()&&e.isTrusted){setTimeout(adMark,0);const under=document.elementsFromPoint(e.clientX,e.clientY).find(el=>!inAd(el));if(under&&under!==document.documentElement&&under!==document.body)setTimeout(()=>{try{under.click();}catch{}},0);}
+        passing=false;setTimeout(sweep,0);
+      }
+    };
+    for(const t of ['pointerdown','mousedown','touchstart','pointerup','mouseup','touchend','click'])realAdd.call(window,t,pass,{capture:true,passive:false});
+    const watch=new MutationObserver(sweep);
+    for(const root of [document.documentElement,document.body])if(root)watch.observe(root,{childList:true});
+    setInterval(sweep,1000);
+  }catch{}}
   // Some ad scripts open tabs by clicking a hidden link instead.
   window.addEventListener('click',e=>{
     const a=e.target?.closest?.('a[href]');if(!a||a.target!=='_blank'||!isAd(a.href)||a.isConnected&&a.offsetParent!==null&&e.isTrusted)return;
