@@ -11394,7 +11394,7 @@ for(const k of fields)$(k).addEventListener('change',updateSettings);
 $('exportSettings').onclick=()=>{let blob=new Blob([JSON.stringify({settings,bookmarks},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='goop-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('clearData').onclick=()=>{if(!confirm('Reset all Goop settings and bookmarks?'))return;settings={...defaults};bookmarks=[];gameCache={};save();syncSettings();renderBookmarks();toast('Goop data reset')};
 
-const standaloneGames=[{"name": "2048"}, {"name": "Snake"}, {"name": "Tic Tac Toe"}, {"name": "Goop Flap"}, {"name": "Minesweeper"}, {"name": "Goop Word"}, {"name": "Sudoku"}, {"name": "Play a friend"}, {"name": "Online chess"}, {"name": "Online checkers"}, {"name": "Battleship"}, {"name": "Goop Cards"}, {"name": "Trivia night"}, {"name": "Typing race"}, {"name": "Mancala"}, {"name": "Dots and Boxes"}, {"name": "Draw and guess"}, {"name": "Mafia"}, {"name": "Snow Rider 3D"}];
+const standaloneGames=[{"name": "2048"}, {"name": "Snake"}, {"name": "Tic Tac Toe"}, {"name": "Goop Flap"}, {"name": "Minesweeper"}, {"name": "Goop Word"}, {"name": "Sudoku"}, {"name": "Play a friend"}, {"name": "Online chess"}, {"name": "Online checkers"}, {"name": "Battleship"}, {"name": "Goop Cards"}, {"name": "Trivia night"}, {"name": "Typing race"}, {"name": "Mancala"}, {"name": "Dots and Boxes"}, {"name": "Draw and guess"}, {"name": "Mafia"}, {"name": "Snow Rider 3D"}, {"name": "Block Stacker"}, {"name": "Brick Breaker"}, {"name": "Nonograms"}, {"name": "Tile Match"}, {"name": "Pinball"}, {"name": "Goop Daily"}];
 sources.offline={label:'Built-in games',owner:'',file:''};
 const originalShowGames=showGames;
 showGames=async function(q=''){
@@ -11409,7 +11409,7 @@ showGames=async function(q=''){
  if(!n.childElementCount)notice('No matching built-in games.');
 };
 
-const builtin={'2048':'game-2048',Snake:'game-snake','Tic Tac Toe':'game-tic-tac-toe','Goop Flap':'game-flap',Minesweeper:'game-mines','Goop Word':'game-word',Sudoku:'game-sudoku','Play a friend':'game-duel','Online chess':'game-duel','Online checkers':'game-duel',Battleship:'game-duel','Goop Cards':'game-duel','Trivia night':'game-duel','Typing race':'game-duel','Mancala':'game-duel','Dots and Boxes':'game-duel','Draw and guess':'game-duel','Mafia':'game-duel','Snow Rider 3D':'game-snowrider'};
+const builtin={'2048':'game-2048',Snake:'game-snake','Tic Tac Toe':'game-tic-tac-toe','Goop Flap':'game-flap',Minesweeper:'game-mines','Goop Word':'game-word',Sudoku:'game-sudoku','Play a friend':'game-duel','Online chess':'game-duel','Online checkers':'game-duel',Battleship:'game-duel','Goop Cards':'game-duel','Trivia night':'game-duel','Typing race':'game-duel','Mancala':'game-duel','Dots and Boxes':'game-duel','Draw and guess':'game-duel','Mafia':'game-duel','Snow Rider 3D':'game-snowrider','Block Stacker':'game-stack','Brick Breaker':'game-bricks',Nonograms:'game-nono','Tile Match':'game-tiles',Pinball:'game-pinball','Goop Daily':'game-daily'};
 const openBuiltin=name=>{window.goopDuelPick=window.goopDuelTiles?.[name]||'';goopNavigate(builtin[name]);if(window.goopDuelPick)window.dispatchEvent(new Event('goop-duel-pick'));};
 const multiplayer=[{name:'skribbl.io',url:'https://skribbl.io/'},{name:'Gartic Phone',url:'https://garticphone.com/'}];
 sources.multiplayer={label:'Multiplayer'};
@@ -11971,7 +11971,7 @@ async function openOwnDomain(){
 function drawTools(){drawToolStrip();}
 function drawOldTools(){
   const sec=homeSection('homeTools','Tools','favorites');
-  sec.querySelector('.shelf').replaceChildren(chip('Notes','Your scratch pad',openNotes),chip('Calculator','Quick maths',openCalculator),chip('Timer','Countdown or stopwatch',openTimer),chip('Achievements','See what you have earned',openAchievements),chip('Shortcuts','Keys for everything',shortcutHelp),chip('Your own link','Point your domain at Goop',openOwnDomain));
+  sec.querySelector('.shelf').replaceChildren(chip('Notes','Your scratch pad',openNotes),chip('Calculator','Quick maths',openCalculator),chip('Timer','Countdown or stopwatch',openTimer),chip('Achievements','See what you have earned',openAchievements),chip('Shortcuts','Keys for everything',shortcutHelp),chip('Your own link','Point your domain at Goop',openOwnDomain),...(window.goopExtraTools||[]).map(([t,s,f])=>chip(t,s,f)));
   sec.hidden=false;
 }
 // ----- Settings: panic key, look and feel, tour -----
@@ -12125,8 +12125,9 @@ function showTour(force=false){
 
 // ----- Leaderboards for the built-in games -----
 const BOARDS_FOR={'2048':[['2048','Score']],Snake:[['snake','Score']],'Goop Flap':[['flap','Score']],'Goop Word':[['word','Win streak']],
-  Minesweeper:[['mines-easy','Easy (time)'],['mines-medium','Medium (time)']],Sudoku:[['sudoku-easy','Easy (time)'],['sudoku-medium','Medium (time)'],['sudoku-hard','Hard (time)']]};
-const LOWER=b=>/^(mines|sudoku)-/.test(b);
+  Minesweeper:[['mines-easy','Easy (time)'],['mines-medium','Medium (time)']],Sudoku:[['sudoku-easy','Easy (time)'],['sudoku-medium','Medium (time)'],['sudoku-hard','Hard (time)']],
+  'Block Stacker':[['stack','Score']],'Brick Breaker':[['bricks','Score']],Pinball:[['pinball','Score']],Nonograms:[['nono-5','5×5 (time)'],['nono-10','10×10 (time)']],'Tile Match':[['tiles','Time']]};
+const LOWER=b=>/^(mines|sudoku|nono)-|^tiles$/.test(b);
 const showScore=(b,s)=>LOWER(b)?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):String(s);
 window.goopScore=(board,score,lower=false)=>{
   if(!Number.isSafeInteger(score)||score<=0)return;
@@ -12657,6 +12658,147 @@ function layoutHome(){
   moreBox.hidden=!extra;moreBox.querySelector('summary').textContent='More for you ('+extra+')';
 }
 function scheduleHomeLayout(){clearTimeout(layoutTimer);layoutTimer=setTimeout(layoutHome,60);}
+
+/* ===== Home widgets, cursors and click sounds, break reminder, low-data mode, a mini-game while servers start ===== */
+window.goopToast=toast;window.goopOpenGame=g=>openGame(g);
+(function(){
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e;};
+const get=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const opts=Object.assign({lowData:false,breakMin:0,cursor:'',clicks:''},get('goop-more-options',{}));
+const saveOpts=()=>put('goop-more-options',opts);
+const css=document.createElement('style');
+const svgCursor=(svg,x,y)=>'url("data:image/svg+xml,'+encodeURIComponent(svg)+'") '+x+' '+y;
+const CURSORS={
+  big:svgCursor('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><path d="M3 2l0 24 7-6 5 10 5-2-5-10 9 0z" fill="#fff" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>',3,2),
+  goop:svgCursor('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="8" fill="#3acd6c" stroke="#06110a" stroke-width="3"/></svg>',12,12),
+  ring:svgCursor('<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28"><circle cx="14" cy="14" r="10" fill="none" stroke="#fff" stroke-width="3"/><circle cx="14" cy="14" r="10" fill="none" stroke="#000" stroke-width="1"/><circle cx="14" cy="14" r="2" fill="#fff"/></svg>',14,14)};
+css.textContent=Object.entries(CURSORS).map(([k,v])=>'html.goopCursor-'+k+',html.goopCursor-'+k+' *:not(input):not(textarea):not([contenteditable]){cursor:'+v+',auto!important}').join('')
+ +'html.goopLowData *,html.goopLowData *::before,html.goopLowData *::after{animation:none!important;transition:none!important}html.goopLowData .goopSnow{display:none!important}html.goopLowData body{background-image:none!important}'
+ +'#homeWidgets .shelf .btn small{white-space:normal}#goopWaitGame{display:grid;gap:6px;justify-items:center;margin:8px 0}#goopWaitGame canvas{max-width:100%;border-radius:10px;background:#06110a;touch-action:none}';
+document.head.append(css);
+
+// ---------- Low-data mode ----------
+let lazyWatch=null;
+function applyOptions(){
+  const root=document.documentElement;root.classList.toggle('goopLowData',!!opts.lowData);
+  for(const k of Object.keys(CURSORS))root.classList.toggle('goopCursor-'+k,opts.cursor===k);
+  if(opts.lowData&&!lazyWatch){
+    const lazy=n=>{if(n.tagName==='IMG'&&!n.complete){n.loading='lazy';n.decoding='async';}};
+    document.querySelectorAll('img').forEach(lazy);
+    lazyWatch=new MutationObserver(list=>{for(const m of list)for(const n of m.addedNodes)if(n.nodeType===1){lazy(n);n.querySelectorAll?.('img').forEach(lazy);}});
+    lazyWatch.observe(document.body,{childList:true,subtree:true});
+  }else if(!opts.lowData&&lazyWatch){lazyWatch.disconnect();lazyWatch=null;}
+}
+
+// ---------- Click sounds (made on the spot, nothing to download) ----------
+let audio=null;
+function clickSound(){
+  if(!opts.clicks)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();const t=audio.currentTime,o=audio.createOscillator(),g=audio.createGain();
+  const kind={pop:['sine',620,300,.06],tick:['square',1400,1400,.018],bloop:['sine',300,760,.08]}[opts.clicks];if(!kind)return;
+  o.type=kind[0];o.frequency.setValueAtTime(kind[1],t);o.frequency.exponentialRampToValueAtTime(kind[2],t+kind[3]);g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.0001,t+kind[3]);
+  o.connect(g).connect(audio.destination);o.start(t);o.stop(t+kind[3]+.01);}catch{}
+}
+document.addEventListener('pointerdown',e=>{if(opts.clicks&&e.target.closest?.('button,a[href],[role=button],summary,select'))clickSound();},true);
+
+// ---------- Break reminder ----------
+let played=0,idle=0;
+setInterval(()=>{
+  if(!opts.breakMin)return;
+  const page=document.body.dataset.page||'';let game=false;try{game=typeof currentGame!=='undefined'&&!!currentGame;}catch{}
+  if(!document.hidden&&(game||page.startsWith('game'))){played+=15000;idle=0;}else{idle+=15000;if(idle>=600000)played=0;}
+  if(played>=opts.breakMin*60000&&!document.querySelector('dialog[open]')){
+    played=0;const body=openDialog('Time for a break?');
+    body.append(el('p','You have been playing for '+opts.breakMin+' minutes. Stand up, stretch, drink some water and rest your eyes for a few minutes.'));
+    const row=el('div',null,'scRow');row.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+    const b1=el('button','OK, taking a break','btn');b1.type='button';b1.onclick=()=>$('playerDialog').close();
+    const b2=el('button','5 more minutes','btn');b2.type='button';b2.onclick=()=>{played=Math.max(0,opts.breakMin*60000-300000);$('playerDialog').close();};
+    row.append(b1,b2);body.append(row);
+  }
+},15000);
+
+// ---------- Home: Today (clock, weather, your next class, next break) ----------
+const WMO={0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Cloudy',45:'Fog',48:'Fog',51:'Drizzle',53:'Drizzle',55:'Drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Showers',81:'Showers',82:'Heavy showers',85:'Snow showers',86:'Snow showers',95:'Thunderstorm',96:'Thunderstorm',99:'Thunderstorm'};
+let weather=get('goop-weather-cache',null);
+const fahrenheit=()=>/^en-US|^en$/i.test(navigator.language||'en-US');
+async function setTown(){
+  const name=prompt('Which town or city? (for the weather on Home)',get('goop-weather-place',{}).name||'');if(name==null)return;
+  if(!name.trim()){put('goop-weather-place',null);weather=null;put('goop-weather-cache',null);drawWidgets();return;}
+  try{const r=await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&name='+encodeURIComponent(name.trim()))).json();const p=r.results&&r.results[0];
+    if(!p){toast('Could not find “'+name+'”. Try a bigger nearby city.');return;}
+    put('goop-weather-place',{name:p.name+(p.admin1?', '+p.admin1:''),lat:p.latitude,lon:p.longitude});weather=null;await refreshWeather();toast('Weather set to '+p.name+'.');}catch(e){toast('Could not look that up: '+e.message);}
+}
+async function refreshWeather(){
+  const p=get('goop-weather-place',null);if(!p)return;if(weather&&Date.now()-weather.at<1800000&&weather.place===p.name)return;
+  try{const f=fahrenheit();const r=await (await fetch('https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto&latitude='+p.lat+'&longitude='+p.lon+(f?'&temperature_unit=fahrenheit':''))).json();
+    weather={at:Date.now(),place:p.name,t:Math.round(r.current.temperature_2m),code:r.current.weather_code,hi:Math.round(r.daily.temperature_2m_max[0]),lo:Math.round(r.daily.temperature_2m_min[0]),u:f?'°F':'°C'};put('goop-weather-cache',weather);drawWidgets();}catch{}
+}
+function openSchool(tab){try{localStorage.setItem('goop-school-tab',JSON.stringify(tab));}catch{}try{goopNavigate('school');}catch{}}
+function drawWidgets(){
+  const sec=$('homeWidgets');if(!sec)return;const shelf=sec.querySelector('.shelf');const now=new Date();
+  const cards=[chip(now.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),now.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'}),()=>{try{openTimer();}catch{}})];
+  const p=get('goop-weather-place',null);
+  cards.push(p?chip(weather?weather.t+weather.u+' '+(WMO[weather.code]||''):'Weather',weather?p.name.split(',')[0]+' · high '+weather.hi+' low '+weather.lo:'Loading '+p.name+'…',setTown):chip('Weather','Tap to set your town',setTown));
+  const cls=window.goopCurrentPeriod?.();
+  if(window.goopSchedule&&window.goopSchedule().length){cards.push(chip(cls?.cur?cls.cur.name:cls?.next?'Next: '+cls.next.name:'Classes',cls?.cur?cls.left+' min left':cls?.next?'in '+cls.nextIn+' min':'Done for today',()=>openSchool('sched')));}
+  else cards.push(chip('Your classes','Add your schedule',()=>openSchool('sched')));
+  const b=window.goopBreaks?.()[0];if(b)cards.push(chip(b.days===0?b.name+' starts today':b.days+' day'+(b.days===1?'':'s'),'until '+b.name,()=>openSchool('sched')));
+  shelf.replaceChildren(...cards);sec.hidden=false;scheduleHomeLayout();
+}
+try{
+  if(typeof HOME_ROWS==='object'){const old=Object.entries(HOME_ROWS);for(const [k] of old)delete HOME_ROWS[k];HOME_ROWS.homeWidgets='Today';for(const [k,v] of old)HOME_ROWS[k]=v;}
+  homeSection('homeWidgets','Today','homeTools');drawWidgets();refreshWeather();
+  setInterval(()=>{if(!document.hidden&&!$('homeWidgets')?.closest('[hidden]'))drawWidgets();},30000);setInterval(()=>{if(!document.hidden)refreshWeather();},1800000);
+}catch(e){console.warn('Home widgets:',e);}
+
+// ---------- A quick game while a server wakes up ----------
+function waitGame(){
+  if($('goopWaitGame')||!$('categoryResults'))return;
+  const box=el('div');box.id='goopWaitGame';const start=el('button','Play a quick game while you wait','btn');start.type='button';box.append(start);$('categoryResults').before(box);
+  start.onclick=()=>{
+    const c=el('canvas');c.width=320;c.height=150;const info=el('small','Catch the green drops, dodge the red ones. Move with the mouse, a finger or the arrow keys.');box.replaceChildren(c,info);
+    const g=c.getContext('2d');let x=160,score=0,drops=[],alive=true,keys=new Set(),t0=0,best=get('goop-wait-best',0);
+    const loop=t=>{if(!alive||!box.isConnected)return;if(t-t0>16){t0=t;
+      if(keys.has('l'))x-=6;if(keys.has('r'))x+=6;x=Math.max(25,Math.min(295,x));
+      if(Math.random()<.05)drops.push({x:10+Math.random()*300,y:-8,v:1.5+Math.random()*1.5+score/40,bad:Math.random()<.25});
+      for(const d of drops){d.y+=d.v;if(d.y>130&&d.y<146&&Math.abs(d.x-x)<28){d.hit=true;if(d.bad){score=Math.max(0,score-3);}else score++;}}
+      drops=drops.filter(d=>!d.hit&&d.y<160);if(score>best){best=score;put('goop-wait-best',best);}
+      g.fillStyle='#06110a';g.fillRect(0,0,320,150);for(const d of drops){g.beginPath();g.arc(d.x,d.y,6,0,7);g.fillStyle=d.bad?'#f87171':'#4ade80';g.fill();}
+      g.fillStyle='#b9ffce';g.fillRect(x-25,138,50,8);g.fillStyle='#e6ffe9';g.font='13px system-ui';g.fillText('Score '+score+'  Best '+best,8,16);}
+      requestAnimationFrame(loop);};
+    c.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect();x=(e.clientX-r.left)*320/r.width;});
+    const kd=e=>{if(!box.isConnected){document.removeEventListener('keydown',kd);return;}const k={ArrowLeft:'l',ArrowRight:'r'}[e.key];if(k&&!e.target.closest('input,textarea')){e.preventDefault();keys.add(k);}};
+    document.addEventListener('keydown',kd);document.addEventListener('keyup',e=>{const k={ArrowLeft:'l',ArrowRight:'r'}[e.key];if(k)keys.delete(k);});
+    box.stop=()=>{alive=false;};requestAnimationFrame(loop);
+  };
+}
+function endWaitGame(){const b=$('goopWaitGame');if(!b)return;const playing=!!b.stop;b.stop?.();if(playing)toast('It is ready!');b.remove();}
+try{
+  const n=notice,c=clearNotice;
+  notice=function(m){const r=n.apply(this,arguments);if(/^Starting \w+ server/.test(String(m)))waitGame();else if(!/^Loading /.test(String(m)))endWaitGame();return r;};
+  clearNotice=function(){endWaitGame();return c.apply(this,arguments);};
+}catch{}
+
+// ---------- Settings → More options ----------
+function buildMoreSettings(){
+  const anchor=$('goopExtras');if(!anchor||$('goopMoreOptions'))return;
+  const g=el('div',null,'settinggroup');g.id='goopMoreOptions';g.append(el('h3','Comfort and look'));
+  const row=(label,ctl,hint)=>{const l=el('label',null,'extrasRow');l.append(label,' ',ctl);g.append(l);if(hint)g.append(el('p',hint,'muted'));return ctl;};
+  const sel=(list,val,fn)=>{const s=el('select',null,'field');list.forEach(([v,l])=>s.add(new Option(l,v)));s.value=val;s.onchange=()=>fn(s.value);return s;};
+  const low=el('input');low.type='checkbox';low.checked=!!opts.lowData;low.onchange=()=>{opts.lowData=low.checked;saveOpts();applyOptions();};
+  row('Low-data mode',low,'Turns off animations and seasonal effects and loads pictures only when you scroll to them. Good for slow school Wi-Fi.');
+  row('Break reminder',sel([['0','Off'],['30','After 30 minutes of games'],['45','After 45 minutes'],['60','After 1 hour'],['90','After 1.5 hours']],String(opts.breakMin||0),v=>{opts.breakMin=Number(v);played=0;saveOpts();}),'A gentle nudge to rest your eyes after playing for a while.');
+  row('Cursor',sel([['','Normal'],['big','Big arrow'],['goop','Goop dot'],['ring','Ring']],opts.cursor||'',v=>{opts.cursor=v;saveOpts();applyOptions();}));
+  row('Click sounds',sel([['','Off'],['pop','Pop'],['tick','Tick'],['bloop','Bloop']],opts.clicks||'',v=>{opts.clicks=v;saveOpts();clickSound();}));
+  const town=el('button','Change town','btn');town.type='button';town.onclick=setTown;row('Weather on Home',town);
+  anchor.after(g);
+}
+try{const orig=buildExtrasSettings;buildExtrasSettings=function(){const r=orig.apply(this,arguments);buildMoreSettings();return r;};}catch{}
+buildMoreSettings();applyOptions();
+
+// ---------- Home tools: the daily puzzle ----------
+(window.goopExtraTools=window.goopExtraTools||[]).push(['Daily puzzle','A new one every day',()=>openGame({source:'offline',name:'Goop Daily'})]);
+try{drawTools();}catch{}
+})();
 function customizeHome(){
   const body=openDialog('Customize Home');
   const intro=document.createElement('p');intro.className='muted';intro.textContent='The first '+SHOWN_ROWS+' rows that have something in them show on Home; the rest are under "More for you". Move rows up or down, or switch them off.';
@@ -12711,14 +12853,15 @@ function drawFriendsPlaying(){
 addEventListener('goop-friends',drawFriendsPlaying);
 // ----- Small tools strip and back-to-top -----
 function drawToolStrip(){
-  if($('toolStrip'))return;
+  const extra=()=>{const s=$('toolStrip');for(const [label,title,run] of window.goopExtraTools||[])if(![...s.children].some(b=>b.dataset.extra===label)){const b=btn(label,run);b.title=title;b.dataset.extra=label;s.lastElementChild?s.lastElementChild.before(b):s.append(b);}};
+  if($('toolStrip'))return extra();
   const strip=document.createElement('div');strip.className='toolStrip';strip.id='toolStrip';
   for(const [label,title,run] of [['Notes','Your scratch pad',openNotes],['Calculator','Quick maths',openCalculator],['Timer','Countdown or stopwatch',openTimer],
     ['Community','Daily wheel, tournaments, trades, radio and more',openCommunity],['Spin','Spin the wheel for a game',spinWheel],['Achievements','What you have earned',openAchievements],['Your own link','Point your domain at Goop',openOwnDomain],
     ['Shortcuts','Keys for everything',shortcutHelp],['Listening party','Join a friend’s listening party',joinListeningPrompt],['Customize Home','Choose which rows show',customizeHome]]){
     const b=btn(label,run);b.title=title;strip.append(b);
   }
-  $('categories').after(strip);
+  $('categories').after(strip);extra();
 }
 function setupHomeLayout(){
   const cats=$('categories');if(!cats||rowsBox)return;
@@ -16213,23 +16356,29 @@ window.goopPrograms['game-snowrider']=function(root,signal){
 // ---------- Goop Flap: tap or press Space to fly between the pipes ----------
 window.goopPrograms['game-flap']=function(root,signal){
   const box=el('div',null,'gg');const info=el('p','Space, click or tap to flap');const c=el('canvas');c.width=360;c.height=480;
-  box.append(el('h2','Goop Flap'),info,c);root.append(box);
+  let ghost=null;try{ghost=JSON.parse(localStorage.getItem('goop-ghost:flap')||'null')}catch{}
+  let race=!!ghost&&localStorage.getItem('goop-ghost-race')!=='0',rng=Math.random,seed=0,trail=[];
+  const ghostBox=el('label');const gcb=el('input');gcb.type='checkbox';gcb.checked=race;gcb.onchange=()=>{race=gcb.checked;try{localStorage.setItem('goop-ghost-race',race?'1':'0')}catch{}reset();};
+  ghostBox.append(gcb,' Race my ghost (my best run, on the same course)');ghostBox.hidden=!ghost;
+  box.append(el('h2','Goop Flap'),info,ghostBox,c);root.append(box);
   const ctx=c.getContext('2d');let bird,pipes,score,state,frame=0,last=0;
   let best=Number(localStorage.getItem('goop-best:flap')||0);
-  function reset(){bird={y:220,v:0};pipes=[];score=0;state='ready';draw();}
+  function reset(){bird={y:220,v:0};pipes=[];score=0;state='ready';frame=0;seed=race&&ghost?ghost.seed:(Math.random()*4294967296)>>>0;rng=(window.goopSeeded||(()=>Math.random))(seed);trail=[];draw();}
   function flap(){if(state==='over'){reset();return;}if(state==='ready')state='play';bird.v=-6.2;}
   function step(){
     if(state!=='play')return;
-    bird.v+=.36;bird.y+=bird.v;frame++;
-    if(frame%90===0){const gap=135,top=50+Math.random()*(480-gap-130);pipes.push({x:380,top,gap,passed:false});}
+    bird.v+=.36;bird.y+=bird.v;frame++;trail.push(Math.round(bird.y));
+    if(frame%90===0){const gap=135,top=50+rng()*(480-gap-130);pipes.push({x:380,top,gap,passed:false});}
     for(const p of pipes){p.x-=2.4;if(!p.passed&&p.x+52<80){p.passed=true;score++;}}
     pipes=pipes.filter(p=>p.x>-60);
     const hit=bird.y<0||bird.y>462||pipes.some(p=>p.x<96&&p.x+52>64&&(bird.y-12<p.top||bird.y+12>p.top+p.gap));
-    if(hit){state='over';if(score>best){best=score;try{localStorage.setItem('goop-best:flap',String(best))}catch{}}window.goopScore?.('flap',score);}
+    if(hit){state='over';if(score>best){best=score;try{localStorage.setItem('goop-best:flap',String(best))}catch{}
+      if(trail.length<30000){ghost={seed,ys:trail,score};ghostBox.hidden=false;try{localStorage.setItem('goop-ghost:flap',JSON.stringify(ghost))}catch{}}}window.goopScore?.('flap',score);}
   }
   function draw(){
     const g=ctx.createLinearGradient(0,0,0,480);g.addColorStop(0,'#0b2a1a');g.addColorStop(1,'#04110a');ctx.fillStyle=g;ctx.fillRect(0,0,360,480);
     ctx.fillStyle='#3acd6c';for(const p of pipes){ctx.fillRect(p.x,0,52,p.top);ctx.fillRect(p.x,p.top+p.gap,52,480);ctx.fillStyle='#2a9a50';ctx.fillRect(p.x-4,p.top-16,60,16);ctx.fillRect(p.x-4,p.top+p.gap,60,16);ctx.fillStyle='#3acd6c';}
+    if(race&&ghost&&state!=='ready'){const gy=ghost.ys[Math.min(frame,ghost.ys.length-1)];if(gy!=null){ctx.globalAlpha=frame<ghost.ys.length?.35:.12;ctx.fillStyle='#93c5fd';ctx.beginPath();ctx.ellipse(80,gy,17,13,0,0,7);ctx.fill();ctx.globalAlpha=1;}}
     ctx.save();ctx.translate(80,bird.y);ctx.rotate(Math.max(-.5,Math.min(1.1,bird.v/10)));
     ctx.fillStyle='#b9ffce';ctx.beginPath();ctx.ellipse(0,0,17,13,0,0,7);ctx.fill();ctx.fillStyle='#071009';ctx.beginPath();ctx.arc(7,-4,3,0,7);ctx.fill();ctx.restore();
     ctx.fillStyle='#fff';ctx.font='bold 34px Lexend,system-ui';ctx.textAlign='center';ctx.fillText(String(score),180,60);
@@ -16382,6 +16531,575 @@ window.goopPrograms['game-sudoku']=function(root,signal){
     else{const mv={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];if(mv){e.preventDefault();sel=Math.min(80,Math.max(0,sel+mv));draw();}}},{signal});
   level.onchange=reset;signal.addEventListener('abort',()=>clearInterval(timer));reset();
 };
+})();
+
+/* ===== Even more built-in games: Block Stacker, Brick Breaker, Nonograms, Tile Match, Pinball, Goop Daily ===== */
+(function(){
+const MORE={'game-stack':'Block Stacker','game-bricks':'Brick Breaker','game-nono':'Nonograms','game-tiles':'Tile Match','game-pinball':'Pinball','game-daily':'Goop Daily'};
+window.goopBuiltinGames=Object.assign(window.goopBuiltinGames||{},MORE);
+// A repeatable random number source: the same seed always gives the same numbers (Goop Daily, Goop Flap ghosts).
+window.goopSeeded=seed=>{let a=seed>>>0;return ()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};};
+const baseCss=(document.querySelector('style[data-screen="game-2048"]')||{}).textContent||'';
+const css='.gg{display:grid;justify-items:center;gap:10px}.gg canvas{max-width:100%;border-radius:12px;touch-action:none}.gg .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}'
+ +'.nono{display:grid;gap:0;user-select:none;touch-action:manipulation}.nono .clue{font-size:12px;color:#a7c4b0;display:flex;align-items:flex-end;justify-content:center;gap:3px;padding:2px}.nono .clue.side{justify-content:flex-end;align-items:center;padding-right:6px}'
+ +'.nono .clue.top{flex-direction:column;align-items:center;justify-content:flex-end}.nono .clue.done{color:#3f6b4c}.nono button{padding:0;border-radius:0;border:1px solid #2a4a33;background:#0d1f13;min-width:0;font-size:14px;color:#9ca3af}'
+ +'.nono button.on{background:#86efac}.nono button.x{color:#fca5a5}.nono button.b5r{border-right:2px solid #6ee7b7}.nono button.b5b{border-bottom:2px solid #6ee7b7}'
+ +'.tiles{position:relative;margin:10px auto}.tiles button{position:absolute;width:44px;height:56px;padding:0;border-radius:7px;font:700 24px Georgia,serif;background:#f1f5ee;border:1px solid #b8c4b0;box-shadow:3px 3px 0 #6b7a64}'
+ +'.tiles button.blocked{filter:brightness(.62)}.tiles button.sel{background:#b9f6ca;outline:3px solid #22c55e}.tiles button.hint{outline:3px solid #facc15}'
+ +'.daily{display:grid;grid-template-columns:repeat(5,52px);gap:6px}.daily button{width:52px;height:52px;padding:0;border-radius:8px;background:#10251a;border:1px solid #2f5a3a}.daily button.on{background:#facc15;border-color:#fde68a;box-shadow:0 0 12px #facc1588}';
+for(const screen of Object.keys(MORE)){
+  if(!document.querySelector('template[data-screen="'+screen+'"]')){const t=document.createElement('template');t.dataset.screen=screen;document.body.append(t);}
+  const s=document.createElement('style');s.dataset.screen=screen;s.media='not all';s.textContent=baseCss+css;document.head.append(s);
+}
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
+const button=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b;};
+const keyOk=(root,e)=>!root.hidden&&!document.body.classList.contains('webFocused')&&!e.target.closest('input,textarea,select,dialog');
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const store=(k,v)=>{try{localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v))}catch{}};
+const load=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}};
+
+// ---------- Block Stacker ----------
+window.goopPrograms['game-stack']=function(root,signal){
+  const box=el('div',null,'gg');const info=el('p','Left and right move · Up rotates · Down drops faster · Space drops · P pauses');
+  const c=el('canvas');c.width=240;c.height=480;const side=el('canvas');side.width=96;side.height=96;const stat=el('p');
+  const wrap=el('div',null,'row');wrap.style.alignItems='flex-start';const right=el('div');right.style.cssText='display:grid;gap:8px;justify-items:center;max-width:120px';
+  right.append(el('small','Next'),side,stat);wrap.append(c,right);const pad=el('div',null,'row');
+  box.append(el('h2','Block Stacker'),info,wrap,pad);root.append(box);
+  const W=10,H=20,S=24,ctx=c.getContext('2d'),sctx=side.getContext('2d');
+  const SHAPES=[[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]],[[0,1,1],[1,1,0]],[[1,1,0],[0,1,1]]];
+  const COLORS=['#5eead4','#fde68a','#c4b5fd','#93c5fd','#fdba74','#86efac','#fca5a5'];
+  let grid,cur,next,score,lines,level,over,paused,acc=0,last=0;
+  const rand=()=>{const t=Math.random()*7|0;return {t,m:SHAPES[t].map(r=>r.slice()),x:0,y:0};};
+  const rot=m=>m[0].map((_,i)=>m.map(r=>r[i]).reverse());
+  const fits=(m,x,y)=>m.every((r,dy)=>r.every((v,dx)=>!v||(x+dx>=0&&x+dx<W&&y+dy<H&&(y+dy<0||!grid[y+dy][x+dx]))));
+  function spawn(){cur=next||rand();next=rand();cur.x=(W-cur.m[0].length)>>1;cur.y=-1;if(!fits(cur.m,cur.x,cur.y)){over=true;window.goopScore?.('stack',score);}}
+  function reset(){grid=Array.from({length:H},()=>Array(W).fill(0));score=0;lines=0;level=1;over=false;paused=false;acc=0;next=null;spawn();}
+  function lock(){
+    cur.m.forEach((r,dy)=>r.forEach((v,dx)=>{if(v&&cur.y+dy>=0)grid[cur.y+dy][cur.x+dx]=cur.t+1;}));
+    if(cur.y<0){over=true;window.goopScore?.('stack',score);return;}
+    let n=0;grid=grid.filter(r=>{if(r.every(Boolean)){n++;return false;}return true;});while(grid.length<H)grid.unshift(Array(W).fill(0));
+    if(n){lines+=n;score+=[0,100,300,500,800][n]*level;level=1+Math.floor(lines/10);}
+    spawn();
+  }
+  function move(dx,dy){if(over||paused)return false;if(fits(cur.m,cur.x+dx,cur.y+dy)){cur.x+=dx;cur.y+=dy;return true;}if(dy)lock();return false;}
+  function turn(){if(over||paused)return;const m=rot(cur.m);for(const k of [0,-1,1,-2,2])if(fits(m,cur.x+k,cur.y)){cur.m=m;cur.x+=k;return;}}
+  function drop(){if(over||paused)return;let d=0;while(fits(cur.m,cur.x,cur.y+1)){cur.y++;d++;}score+=d*2;lock();}
+  function cell(g,x,y,col,s){g.fillStyle=col;g.fillRect(x*s+1,y*s+1,s-2,s-2);g.fillStyle='rgba(255,255,255,.2)';g.fillRect(x*s+1,y*s+1,s-2,4);}
+  function draw(){
+    ctx.fillStyle='#071009';ctx.fillRect(0,0,240,480);ctx.strokeStyle='#10251a';
+    for(let x=1;x<W;x++){ctx.beginPath();ctx.moveTo(x*S,0);ctx.lineTo(x*S,480);ctx.stroke();}
+    grid.forEach((r,y)=>r.forEach((v,x)=>{if(v)cell(ctx,x,y,COLORS[v-1],S);}));
+    if(cur&&!over){
+      let gy=cur.y;while(fits(cur.m,cur.x,gy+1))gy++;
+      ctx.globalAlpha=.22;cur.m.forEach((r,dy)=>r.forEach((v,dx)=>{if(v&&gy+dy>=0)cell(ctx,cur.x+dx,gy+dy,COLORS[cur.t],S);}));ctx.globalAlpha=1;
+      cur.m.forEach((r,dy)=>r.forEach((v,dx)=>{if(v&&cur.y+dy>=0)cell(ctx,cur.x+dx,cur.y+dy,COLORS[cur.t],S);}));
+    }
+    sctx.fillStyle='#071009';sctx.fillRect(0,0,96,96);
+    if(next){const m=next.m,ox=(4-m[0].length)/2,oy=(4-m.length)/2;m.forEach((r,dy)=>r.forEach((v,dx)=>{if(v)cell(sctx,ox+dx,oy+dy,COLORS[next.t],24);}));}
+    stat.textContent='Score '+score+' · Lines '+lines+' · Level '+level+' · Best '+(Number(localStorage.getItem('goop-best:stack'))||0);
+    if(over||paused){ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(0,190,240,90);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 22px Lexend,system-ui';
+      ctx.fillText(over?'Game over':'Paused',120,230);ctx.font='14px Lexend,system-ui';ctx.fillText(over?'Press Enter to play again':'Press P to carry on',120,256);}
+  }
+  function loop(t){
+    if(signal.aborted)return;const dt=Math.min(100,t-(last||t));last=t;
+    if(!root.hidden&&!over&&!paused&&!document.hidden){acc+=dt;if(acc>Math.max(90,800-(level-1)*70)){acc=0;move(0,1);}}
+    if(!root.hidden)draw();requestAnimationFrame(loop);
+  }
+  const soft=()=>{if(move(0,1))score++;},pause=()=>{if(!over)paused=!paused;};
+  document.addEventListener('keydown',e=>{if(!keyOk(root,e))return;
+    if(over&&e.key==='Enter'){reset();return;}
+    const f={ArrowLeft:()=>move(-1,0),a:()=>move(-1,0),ArrowRight:()=>move(1,0),d:()=>move(1,0),ArrowDown:soft,s:soft,ArrowUp:turn,w:turn,x:turn,' ':drop,p:pause,P:pause}[e.key];
+    if(f){e.preventDefault();f();}},{signal});
+  for(const [l,f] of [['Left',()=>move(-1,0)],['Rotate',turn],['Right',()=>move(1,0)],['Down',soft],['Drop',drop],['Pause',pause]])pad.append(button(l,f));
+  pad.append(button('New game',reset));
+  reset();requestAnimationFrame(loop);
+};
+
+// ---------- Brick Breaker ----------
+window.goopPrograms['game-bricks']=function(root,signal){
+  const box=el('div',null,'gg');const info=el('p','Move with the mouse, a finger or the arrow keys · Space or a click launches the ball · Catch falling power-ups');
+  const c=el('canvas');c.width=480;c.height=400;const row=el('div',null,'row');row.append(button('New game',()=>reset()));
+  box.append(el('h2','Brick Breaker'),info,c,row);root.append(box);
+  const ctx=c.getContext('2d'),COLS=10,ROWS=6,BW=44,BH=16,TOP=50,PAL=['#fca5a5','#fdba74','#fde68a','#86efac','#93c5fd','#c4b5fd'];
+  let bricks,balls,pad,lives,score,level,state,drops,wideUntil,last=0;const keys=new Set();
+  function build(){bricks=[];for(let r=0;r<ROWS;r++)for(let i=0;i<COLS;i++)bricks.push({x:12+i*46,y:TOP+r*20,hp:level>2&&r<2?2:1,r});}
+  function serve(){balls=[{x:pad.x,y:pad.y-10,vx:0,vy:0,stuck:true}];}
+  function reset(){level=1;lives=3;score=0;drops=[];wideUntil=0;pad={x:240,y:380,w:80};build();serve();state='play';}
+  function launch(){if(state==='over'){reset();return;}for(const b of balls)if(b.stuck){b.stuck=false;const sp=4.2+level*.35,a=-Math.PI/2+(Math.random()-.5)*.8;b.vx=Math.cos(a)*sp;b.vy=Math.sin(a)*sp;}}
+  function step(){
+    if(state!=='play')return;
+    pad.w+=((Date.now()<wideUntil?130:80)-pad.w)*.2;
+    if(keys.has('l'))pad.x-=7;if(keys.has('r'))pad.x+=7;pad.x=Math.max(pad.w/2,Math.min(480-pad.w/2,pad.x));
+    for(const b of balls){
+      if(b.stuck){b.x=pad.x;b.y=pad.y-10;continue;}
+      b.x+=b.vx;b.y+=b.vy;
+      if(b.x<6){b.x=6;b.vx=Math.abs(b.vx);}if(b.x>474){b.x=474;b.vx=-Math.abs(b.vx);}if(b.y<6){b.y=6;b.vy=Math.abs(b.vy);}
+      if(b.vy>0&&b.y>pad.y-8&&b.y<pad.y+6&&Math.abs(b.x-pad.x)<pad.w/2+6){const sp=Math.hypot(b.vx,b.vy),a=-Math.PI/2+(b.x-pad.x)/(pad.w/2)*1.05;b.vx=Math.cos(a)*sp;b.vy=Math.sin(a)*sp;}
+      for(const k of bricks){
+        if(k.hp<=0||b.x<k.x-5||b.x>k.x+BW+5||b.y<k.y-5||b.y>k.y+BH+5)continue;
+        const ox=Math.min(b.x-(k.x-5),k.x+BW+5-b.x),oy=Math.min(b.y-(k.y-5),k.y+BH+5-b.y);if(ox<oy)b.vx=-b.vx;else b.vy=-b.vy;
+        k.hp--;score+=10;if(k.hp<=0&&Math.random()<.12)drops.push({x:k.x+BW/2,y:k.y,kind:Math.random()<.5?'wide':'multi'});break;
+      }
+    }
+    balls=balls.filter(b=>b.y<410);
+    for(const d of drops){d.y+=2.2;if(d.y>pad.y-6&&d.y<pad.y+8&&Math.abs(d.x-pad.x)<pad.w/2){d.got=true;
+      if(d.kind==='wide')wideUntil=Date.now()+12000;else{const src=balls.find(b=>!b.stuck);if(src)for(const s of [-1.6,1.6])balls.push({x:src.x,y:src.y,vx:src.vx+s,vy:src.vy,stuck:false});}}}
+    drops=drops.filter(d=>!d.got&&d.y<410);
+    if(!balls.length){lives--;if(lives<=0){state='over';window.goopScore?.('bricks',score);}else serve();}
+    if(bricks.every(k=>k.hp<=0)){level++;score+=100;build();serve();}
+  }
+  function draw(){
+    ctx.fillStyle='#071009';ctx.fillRect(0,0,480,400);
+    for(const k of bricks){if(k.hp<=0)continue;ctx.fillStyle=PAL[k.r];ctx.fillRect(k.x,k.y,BW,BH);if(k.hp>1){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(k.x+1,k.y+1,BW-2,BH-2);}}
+    ctx.fillStyle='#b9ffce';ctx.fillRect(pad.x-pad.w/2,pad.y,pad.w,10);
+    for(const b of balls){ctx.beginPath();ctx.arc(b.x,b.y,6,0,7);ctx.fillStyle='#fff';ctx.fill();}
+    for(const d of drops){ctx.fillStyle=d.kind==='wide'?'#5eead4':'#f0abfc';ctx.fillRect(d.x-12,d.y-6,24,12);ctx.fillStyle='#071009';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(d.kind==='wide'?'W':'3',d.x,d.y+4);}
+    ctx.fillStyle='#e6ffe9';ctx.font='15px Lexend,system-ui';ctx.textAlign='left';ctx.fillText('Score '+score+'   Lives '+lives+'   Level '+level,10,24);
+    if(balls.some(b=>b.stuck)&&state==='play'){ctx.textAlign='center';ctx.fillText('Press Space or click to launch',240,330);}
+    if(state==='over'){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,160,480,80);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 24px Lexend,system-ui';ctx.fillText('Game over · '+score,240,198);ctx.font='14px Lexend,system-ui';ctx.fillText('Click or press Space to play again',240,224);}
+  }
+  function loop(t){if(signal.aborted)return;if(!root.hidden&&!document.hidden&&t-last>14){last=t;step();draw();}requestAnimationFrame(loop);}
+  const toX=e=>{const r=c.getBoundingClientRect();return (e.clientX-r.left)*480/r.width;};
+  c.addEventListener('pointermove',e=>{pad.x=toX(e);},{signal});
+  c.addEventListener('pointerdown',e=>{e.preventDefault();pad.x=toX(e);launch();},{signal});
+  document.addEventListener('keydown',e=>{if(!keyOk(root,e))return;const k={ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r'}[e.key];if(k){e.preventDefault();keys.add(k);}if(e.key===' '){e.preventDefault();launch();}},{signal});
+  document.addEventListener('keyup',e=>{const k={ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r'}[e.key];if(k)keys.delete(k);},{signal});
+  reset();requestAnimationFrame(loop);
+};
+
+// ---------- Nonograms ----------
+window.goopPrograms['game-nono']=function(root,signal){
+  const box=el('div',null,'gg');const info=el('p');const grid=el('div',null,'nono');
+  const size=el('select');[['5','5×5'],['10','10×10']].forEach(([v,l])=>size.add(new Option(l,v)));size.value=String(load('goop-nono-size',5));
+  const mark=button('Mark mode: off',()=>{marking=!marking;mark.textContent='Mark mode: '+(marking?'on':'off');});
+  const row=el('div',null,'row');row.append(size,button('New puzzle',()=>reset()),mark);
+  box.append(el('h2','Nonograms'),info,row,grid,el('small','The numbers say how many filled squares sit together in that row or column, in order. Click to fill a square, right-click (or Mark mode) to mark one you know is empty.'));root.append(box);
+  let N,sol,cells,rowsC,colsC,marking=false,done,timer,seconds,started,dragTo=null;
+  const runs=line=>{const out=[];let n=0;for(const v of line){if(v)n++;else if(n){out.push(n);n=0;}}if(n)out.push(n);return out.length?out:[0];};
+  function reset(){
+    clearInterval(timer);seconds=0;started=false;done=false;N=Number(size.value);store('goop-nono-size',N);
+    do{sol=Array.from({length:N*N},()=>Math.random()<.58?1:0);}while(sol.every(v=>v)||!sol.some(v=>v));
+    cells=Array(N*N).fill(0);
+    rowsC=[...Array(N)].map((_,y)=>runs(sol.slice(y*N,y*N+N)));colsC=[...Array(N)].map((_,x)=>runs([...Array(N)].map((_,y)=>sol[y*N+x])));
+    draw();status();
+  }
+  const filled=i=>cells[i]===1;
+  const lineOk=(vals,clue)=>JSON.stringify(runs(vals))===JSON.stringify(clue);
+  function status(){info.textContent=done?'Solved in '+fmt(seconds)+'! Best '+(localStorage.getItem('goop-best:nono-'+N)?fmt(Number(localStorage.getItem('goop-best:nono-'+N))):'—'):'Time '+fmt(seconds);}
+  function draw(){
+    const cs=N===5?40:26;grid.style.gridTemplateColumns='auto repeat('+N+','+cs+'px)';grid.replaceChildren(el('div'));
+    colsC.forEach((cl,x)=>{const d=el('div',null,'clue top');if(lineOk([...Array(N)].map((_,y)=>filled(y*N+x)),cl))d.classList.add('done');cl.forEach(n=>d.append(el('span',String(n))));grid.append(d);});
+    for(let y=0;y<N;y++){
+      const d=el('div',null,'clue side');if(lineOk([...Array(N)].map((_,x)=>filled(y*N+x)),rowsC[y]))d.classList.add('done');rowsC[y].forEach(n=>d.append(el('span',String(n))));grid.append(d);
+      for(let x=0;x<N;x++){const i=y*N+x,b=el('button',cells[i]===2?'×':'');b.type='button';b.style.height=cs+'px';b.setAttribute('aria-label','Row '+(y+1)+' column '+(x+1));
+        if(cells[i]===1)b.classList.add('on');if(cells[i]===2)b.classList.add('x');if(N===10&&x===4)b.classList.add('b5r');if(N===10&&y===4)b.classList.add('b5b');
+        b.addEventListener('pointerdown',e=>{e.preventDefault();if(done)return;const m=e.button===2||marking?2:1;dragTo=cells[i]===m?0:m;set(i);});
+        b.addEventListener('pointerenter',()=>{if(dragTo!==null&&!done)set(i);});
+        b.oncontextmenu=e=>e.preventDefault();grid.append(b);}
+    }
+  }
+  function set(i){
+    if(!started){started=true;timer=setInterval(()=>{if(!root.hidden&&!document.hidden){seconds++;status();}},1000);}
+    cells[i]=dragTo;
+    const solved=rowsC.every((cl,y)=>lineOk([...Array(N)].map((_,x)=>filled(y*N+x)),cl))&&colsC.every((cl,x)=>lineOk([...Array(N)].map((_,y)=>filled(y*N+x)),cl));
+    if(solved){done=true;dragTo=null;clearInterval(timer);window.goopScore?.('nono-'+N,Math.max(1,seconds),true);}
+    draw();status();
+  }
+  document.addEventListener('pointerup',()=>{dragTo=null;},{signal});
+  size.onchange=reset;signal.addEventListener('abort',()=>clearInterval(timer));reset();
+};
+
+// ---------- Tile Match (pairs on a stack of tiles) ----------
+window.goopPrograms['game-tiles']=function(root,signal){
+  const box=el('div',null,'gg');const info=el('p');const board=el('div',null,'tiles');
+  const row=el('div',null,'row');row.append(button('New game',()=>reset()),button('Hint',()=>hint()),button('Shuffle',()=>shuffle()));
+  box.append(el('h2','Tile Match'),info,row,board,el('small','Pick two matching tiles that are free: nothing on top of them, and nothing to their left or right. Clear the board to win.'));root.append(box);
+  const GLYPHS=['α','β','γ','δ','λ','π','σ','φ','ψ','Ω','Σ','Δ'],TINT=['#b91c1c','#1d4ed8','#047857','#7e22ce','#c2410c','#0f766e','#be185d','#4d7c0f','#1e40af','#92400e','#6d28d9','#15803d'];
+  const POS=[];
+  for(let y=0;y<4;y++)for(let x=0;x<8;x++)POS.push({x,y,z:0});
+  for(let y=1;y<3;y++)for(let x=1;x<7;x++)POS.push({x,y,z:1});
+  for(let y=1;y<3;y++)for(let x=3;x<5;x++)POS.push({x,y,z:2});
+  let tiles,sel=null,seconds=0,timer,started,done;
+  const at=(list,x,y,z)=>list.find(t=>!t.gone&&t.x===x&&t.y===y&&t.z===z);
+  const free=(t,list=tiles)=>!at(list,t.x,t.y,t.z+1)&&(!at(list,t.x-1,t.y,t.z)||!at(list,t.x+1,t.y,t.z));
+  // Deal by playing the game backwards: always pair two tiles that would be free, so every deal can be cleared.
+  function deal(places){
+    for(let tries=0;tries<200;tries++){
+      const left=places.map(p=>({...p,gone:false,g:-1}));let ok=true;const pool=[];
+      for(let i=0;i<left.length/2;i++)pool.push(i%GLYPHS.length);pool.sort(()=>Math.random()-.5);
+      for(const g of pool){const f=left.filter(t=>!t.gone&&free(t,left));if(f.length<2){ok=false;break;}
+        const a=f.splice(Math.random()*f.length|0,1)[0],b=f[Math.random()*f.length|0];a.g=g;b.g=g;a.gone=b.gone=true;}
+      if(ok)return left.map(t=>({...t,gone:false}));
+    }
+    return null;
+  }
+  function reset(){clearInterval(timer);seconds=0;started=false;done=false;sel=null;tiles=deal(POS);draw();}
+  function shuffle(){if(done)return;const rest=tiles.filter(t=>!t.gone);const again=deal(rest);if(again){tiles=again;sel=null;draw();info.textContent='Shuffled.';}}
+  function pairs(){const f=tiles.filter(t=>!t.gone&&free(t));const out=[];for(let i=0;i<f.length;i++)for(let j=i+1;j<f.length;j++)if(f[i].g===f[j].g)out.push([f[i],f[j]]);return out;}
+  function hint(){const p=pairs()[0];if(!p){info.textContent='No pairs left. Press Shuffle.';return;}draw(p);}
+  function status(){const left=tiles.filter(t=>!t.gone).length;info.textContent=done?'Cleared in '+fmt(seconds)+'!':(left+' tiles left · '+fmt(seconds)+(pairs().length?'':' · No pairs left: press Shuffle'));}
+  function draw(hl=[]){
+    const W=44,H=56;board.style.width=(8*W+20)+'px';board.style.height=(4*H+20)+'px';board.replaceChildren();
+    for(const t of [...tiles].sort((a,b)=>a.z-b.z||a.y-b.y||a.x-b.x)){if(t.gone)continue;
+      const b=el('button',GLYPHS[t.g]);b.type='button';b.style.left=(t.x*W+10-t.z*5)+'px';b.style.top=(t.y*H+10-t.z*5)+'px';b.style.zIndex=String(t.z*10+t.y);b.style.color=TINT[t.g];
+      if(!free(t))b.classList.add('blocked');if(sel===t)b.classList.add('sel');if(hl.includes(t))b.classList.add('hint');
+      b.onclick=()=>pick(t);board.append(b);}
+    status();
+  }
+  function pick(t){
+    if(done||!free(t))return;
+    if(!started){started=true;timer=setInterval(()=>{if(!root.hidden&&!document.hidden){seconds++;status();}},1000);}
+    if(sel===t){sel=null;}else if(sel&&sel.g===t.g){sel.gone=t.gone=true;sel=null;
+      if(tiles.every(x=>x.gone)){done=true;clearInterval(timer);window.goopScore?.('tiles',Math.max(1,seconds),true);}}
+    else sel=t;
+    draw();
+  }
+  signal.addEventListener('abort',()=>clearInterval(timer));reset();
+};
+
+// ---------- Pinball ----------
+window.goopPrograms['game-pinball']=function(root,signal){
+  const box=el('div',null,'gg');const info=el('p','Flippers: Left and Right arrows (or A and D), or tap the left and right side · Hold Space or Down to pull the plunger, let go to launch');
+  const c=el('canvas');c.width=360;c.height=580;const row=el('div',null,'row');row.append(button('New game',()=>reset()));
+  box.append(el('h2','Pinball'),info,c,row);root.append(box);
+  const ctx=c.getContext('2d'),R=8,L=62;
+  const walls=[[20,20,20,440],[20,440,110,500],[325,150,325,440],[325,440,250,500],[20,20,300,20],[300,20,355,75],[355,75,355,575],[325,575,355,575],[60,330,60,410],[60,410,100,440],[290,330,290,410],[290,410,250,440]];
+  const bumpers=[{x:120,y:190,r:22},{x:230,y:190,r:22},{x:175,y:270,r:22}];
+  const lights=[{x:110,y:70},{x:175,y:70},{x:240,y:70}];
+  const flips=[{px:110,py:500,dir:1,a:.5,old:.5,key:false},{px:250,py:500,dir:-1,a:.5,old:.5,key:false}];
+  let ball,score,balls,mult,charge,charging,state,flash=0,last=0;
+  const tip=f=>[f.px+f.dir*L*Math.cos(f.a),f.py+L*Math.sin(f.a)];
+  function newBall(){ball={x:340,y:560,vx:0,vy:0,lane:true};charge=0;}
+  function reset(){score=0;balls=3;mult=1;lights.forEach(l=>l.on=false);state='play';newBall();}
+  function hitSeg(x1,y1,x2,y2,thick,vx1=0,vy1=0,vx2=0,vy2=0,e=.55){
+    const dx=x2-x1,dy=y2-y1,len2=dx*dx+dy*dy;let t=((ball.x-x1)*dx+(ball.y-y1)*dy)/len2;t=Math.max(0,Math.min(1,t));
+    const cx=x1+t*dx,cy=y1+t*dy;let nx=ball.x-cx,ny=ball.y-cy;const d=Math.hypot(nx,ny);if(d>=R+thick||d===0)return false;
+    nx/=d;ny/=d;ball.x=cx+nx*(R+thick);ball.y=cy+ny*(R+thick);
+    const pvx=vx1+(vx2-vx1)*t,pvy=vy1+(vy2-vy1)*t,rvx=ball.vx-pvx,rvy=ball.vy-pvy,vn=rvx*nx+rvy*ny;
+    if(vn<0){ball.vx-=(1+e)*vn*nx;ball.vy-=(1+e)*vn*ny;}return true;
+  }
+  function step(){
+    if(state!=='play')return;
+    for(const f of flips){f.old=f.a;f.a+=f.key?Math.max(-.32,-.45-f.a):Math.min(.12,.5-f.a);}
+    if(ball.lane&&charging){charge=Math.min(1,charge+.025);return;}
+    const SUB=5;
+    for(let s=0;s<SUB;s++){
+      ball.vy+=.22/SUB;ball.x+=ball.vx/SUB;ball.y+=ball.vy/SUB;
+      for(const w of walls)hitSeg(w[0],w[1],w[2],w[3],2);
+      for(const f of flips){
+        const a0=f.old+(f.a-f.old)*s/SUB,a1=f.old+(f.a-f.old)*(s+1)/SUB;
+        const t0=[f.px+f.dir*L*Math.cos(a0),f.py+L*Math.sin(a0)],t1=[f.px+f.dir*L*Math.cos(a1),f.py+L*Math.sin(a1)];
+        hitSeg(f.px,f.py,t1[0],t1[1],5,0,0,(t1[0]-t0[0])*SUB,(t1[1]-t0[1])*SUB,.3);
+      }
+      for(const b of bumpers){const dx=ball.x-b.x,dy=ball.y-b.y,d=Math.hypot(dx,dy);if(d<b.r+R){const nx=dx/d,ny=dy/d;ball.x=b.x+nx*(b.r+R);ball.y=b.y+ny*(b.r+R);
+        const sp=Math.max(7,Math.hypot(ball.vx,ball.vy));ball.vx=nx*sp;ball.vy=ny*sp;score+=100*mult;b.lit=8;}}
+    }
+    if(ball.x<325)ball.lane=false;
+    const sp=Math.hypot(ball.vx,ball.vy);if(sp>15){ball.vx*=15/sp;ball.vy*=15/sp;}
+    for(const l of lights)if(!l.on&&Math.hypot(ball.x-l.x,ball.y-l.y)<14){l.on=true;score+=250*mult;}
+    if(lights.every(l=>l.on)){lights.forEach(l=>l.on=false);score+=1000*mult;mult=Math.min(5,mult+1);flash=40;}
+    if(ball.y>600){balls--;mult=1;if(balls<=0){state='over';window.goopScore?.('pinball',score);}else newBall();}
+  }
+  function line(x1,y1,x2,y2,w,col){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
+  function draw(){
+    ctx.fillStyle=flash>0&&flash--%8<4?'#0e2a19':'#071009';ctx.fillRect(0,0,360,580);
+    for(const w of walls)line(w[0],w[1],w[2],w[3],4,'#3acd6c');
+    for(const b of bumpers){ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,7);ctx.fillStyle=b.lit>0?'#fde68a':'#1f6b3a';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#b9ffce';ctx.stroke();if(b.lit>0)b.lit--;}
+    for(const l of lights){ctx.beginPath();ctx.arc(l.x,l.y,8,0,7);ctx.fillStyle=l.on?'#facc15':'#24412e';ctx.fill();}
+    for(const f of flips){const [tx,ty]=tip(f);line(f.px,f.py,tx,ty,10,'#e6ffe9');}
+    if(ball.lane){ctx.fillStyle='#24412e';ctx.fillRect(330,560-charge*40,20,charge*40+12);}
+    ctx.beginPath();ctx.arc(ball.x,ball.y,R,0,7);ctx.fillStyle='#fff';ctx.fill();
+    ctx.fillStyle='#e6ffe9';ctx.font='15px Lexend,system-ui';ctx.textAlign='left';ctx.fillText('Score '+score,28,44);ctx.textAlign='right';ctx.fillText('Balls '+balls+(mult>1?'  ×'+mult:''),318,44);
+    if(state==='over'){ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(0,240,360,90);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 24px Lexend,system-ui';ctx.fillText('Game over · '+score,180,280);ctx.font='14px Lexend,system-ui';ctx.fillText('Press Space or tap to play again',180,306);}
+  }
+  function launch(){if(state==='over'){reset();return;}if(ball.lane&&charging){ball.vy=-(14.2+charge*0.8);ball.vx=0;}charging=false;charge=0;}
+  function loop(t){if(signal.aborted)return;if(!root.hidden&&!document.hidden&&t-last>14){last=t;step();draw();}requestAnimationFrame(loop);}
+  const flip=(k,on)=>{if(k==='ArrowLeft'||k==='a'||k==='z')flips[0].key=on;else if(k==='ArrowRight'||k==='d'||k==='/'||k==='m')flips[1].key=on;else return false;return true;};
+  document.addEventListener('keydown',e=>{if(!keyOk(root,e))return;if(flip(e.key,true)){e.preventDefault();return;}if(e.key===' '||e.key==='ArrowDown'){e.preventDefault();if(state==='over'){reset();return;}if(ball.lane)charging=true;}},{signal});
+  document.addEventListener('keyup',e=>{if(flip(e.key,false))return;if(e.key===' '||e.key==='ArrowDown')launch();},{signal});
+  const side=e=>{const r=c.getBoundingClientRect();return (e.clientX-r.left)/r.width<.5?0:1;};
+  c.addEventListener('pointerdown',e=>{e.preventDefault();if(state==='over'){reset();return;}if(ball.lane){charging=true;return;}flips[side(e)].key=true;},{signal});
+  const up=()=>{flips[0].key=flips[1].key=false;if(charging)launch();};
+  c.addEventListener('pointerup',up,{signal});c.addEventListener('pointercancel',up,{signal});c.addEventListener('pointerleave',up,{signal});
+  reset();requestAnimationFrame(loop);
+};
+
+// ---------- Goop Daily: one Lights Out puzzle a day, the same for everyone ----------
+const dayNumber=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/86400000);
+window.goopPrograms['game-daily']=function(root,signal){
+  const box=el('div',null,'gg');const info=el('p');const board=el('div',null,'daily');const row=el('div',null,'row');
+  box.append(el('h2','Goop Daily'),el('p','Turn every light off. Pressing a square flips it and the squares above, below, left and right of it. A new puzzle every day, the same for everyone.'),info,board,row);root.append(box);
+  const day=dayNumber(),num=day-20800,rng=window.goopSeeded(day*7919),N=5;
+  const start=Array(N*N).fill(false);const press=(g,i)=>{const x=i%N,y=(i/N)|0;for(const [dx,dy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx>=0&&nx<N&&ny>=0&&ny<N)g[ny*N+nx]=!g[ny*N+nx];}};
+  const presses=new Set();const want=6+Math.floor(rng()*4);while(presses.size<want)presses.add(Math.floor(rng()*N*N));presses.forEach(i=>press(start,i));
+  const par=presses.size;const saved=load('goop-daily',{});const today=saved.day===day?saved:{day,moves:0,grid:start.slice(),done:false};
+  let grid=today.grid,moves=today.moves,done=today.done;
+  const streak=()=>{const s=load('goop-daily-streak',{last:0,n:0});return s.last===day||s.last===day-1?s.n:0;};
+  function save(){store('goop-daily',{day,moves,grid,done});}
+  function shareText(){return 'Goop Daily #'+num+': solved in '+moves+' moves (par '+par+') · streak '+streak();}
+  function draw(){
+    board.replaceChildren(...grid.map((on,i)=>{const b=el('button');b.type='button';b.setAttribute('aria-label','Light '+(i+1)+(on?' on':' off'));if(on)b.classList.add('on');
+      b.onclick=()=>{if(done)return;press(grid,i);moves++;if(grid.every(v=>!v)){done=true;const s=load('goop-daily-streak',{last:0,n:0});const n=s.last===day?s.n:(s.last===day-1?s.n+1:1);store('goop-daily-streak',{last:day,n});window.goopScore?.('daily',moves,true);}save();draw();};return b;}));
+    info.textContent=done?'Solved in '+moves+' moves (par '+par+'). Streak: '+streak()+' day'+(streak()===1?'':'s')+'. Come back tomorrow for a new one.':'Puzzle #'+num+' · Moves '+moves+' · Par '+par+(streak()?' · Streak '+streak():'');
+    row.replaceChildren(button('Start over',()=>{if(done)return;grid=start.slice();moves=0;save();draw();}));
+    if(done)row.append(button('Copy result',async()=>{try{await navigator.clipboard.writeText(shareText());(window.goopToast||alert)('Copied. Paste it in chat!');}catch{prompt('Copy your result:',shareText());}}));
+  }
+  draw();
+};
+})();
+
+/* ===== School tools: graphs, dictionary, citations, units, periodic table, math drills, schedule and breaks, typing lessons ===== */
+(function(){
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e;};
+const button=(l,f,c)=>{const b=el('button',l,c);b.type='button';b.onclick=f;return b;};
+const input=(ph,v='',type='text')=>{const i=el('input');i.type=type;i.placeholder=ph;i.value=v;return i;};
+const read=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}},write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const css=document.createElement('style');css.dataset.screen='school';css.media='not all';
+css.textContent='.scGraph canvas{width:100%;height:auto;background:#06110a;border-radius:10px;touch-action:none;cursor:grab}.scGraph .eq{display:grid;grid-template-columns:16px 1fr;gap:8px;align-items:center}.scGraph .dot{width:14px;height:14px;border-radius:50%}'
+ +'.scDict h3{margin:.2em 0}.scDict .pos{font-style:italic;opacity:.8;margin-top:8px}.scDict ol{margin:.3em 0 .3em 1.2em;padding:0}.scDict .ex{opacity:.7}.scChips{display:flex;flex-wrap:wrap;gap:6px}.scChips button{padding:3px 10px;font-size:.9em}'
+ +'.scCite .out{background:rgba(127,127,127,.12);border-radius:10px;padding:10px 12px;line-height:1.6}.scCite .out p{margin:0 0 4px;padding-left:2em;text-indent:-2em}'
+ +'.ptable{display:grid;grid-template-columns:repeat(18,minmax(0,1fr));gap:2px;font-size:clamp(7px,1.3vw,12px)}.ptable button{padding:2px 0;border-radius:4px;min-width:0;display:grid;line-height:1.1;color:#071009;border:0}.ptable button b{font-size:1.35em}.ptable .gap{height:8px;grid-column:1/-1}'
+ +'.ptable .alkali{background:#fca5a5}.ptable .alkaline{background:#fdba74}.ptable .transition{background:#fde68a}.ptable .post{background:#a7f3d0}.ptable .metalloid{background:#99f6e4}.ptable .nonmetal{background:#93c5fd}.ptable .halogen{background:#c4b5fd}.ptable .noble{background:#f0abfc}.ptable .lanthanide{background:#fecdd3}.ptable .actinide{background:#fbcfe8}'
+ +'.scDrill .q{font-size:2.4rem;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}.scSched table{width:100%;border-collapse:collapse}.scSched td{padding:3px}.scSched .now{font-size:1.2rem;font-weight:700}'
+ +'.scType .text{font:1.25rem/1.7 ui-monospace,Consolas,monospace;background:rgba(127,127,127,.1);border-radius:10px;padding:12px;word-break:break-word}.scType .ok{color:#86efac}.scType .bad{color:#fca5a5;text-decoration:underline}.scType .cur{border-bottom:2px solid currentColor}.scType .lessons{display:flex;flex-wrap:wrap;gap:6px}.scType .lessons button.done{border-color:#22c55e}';
+document.head.append(css);
+const tabs=window.goopSchoolTabs=window.goopSchoolTabs||[];
+
+// ---------- Graphing calculator ----------
+// A small, safe maths reader (no eval): numbers, x, + - * / ^, brackets, pi, e and common functions. "2x" means 2*x.
+window.goopCompileMath=function(src){
+  const s=String(src).replace(/\s+/g,'').toLowerCase().replace(/^y=/,'').replace(/π/g,'pi').replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-');let i=0;
+  if(!s)throw Error('Type an equation');
+  const F={asin:Math.asin,acos:Math.acos,atan:Math.atan,sqrt:Math.sqrt,sin:Math.sin,cos:Math.cos,tan:Math.tan,abs:Math.abs,ln:Math.log,log:Math.log10,exp:Math.exp,floor:Math.floor,ceil:Math.ceil,round:Math.round};
+  const names=Object.keys(F).sort((a,b)=>b.length-a.length);
+  function expr(){let v=term();while(s[i]==='+'||s[i]==='-'){const o=s[i++],l=v,r=term();v=o==='+'?x=>l(x)+r(x):x=>l(x)-r(x);}return v;}
+  function term(){let v=unary();for(;;){const ch=s[i];if(ch==='*'||ch==='/'){i++;const l=v,r=unary();v=ch==='*'?x=>l(x)*r(x):x=>l(x)/r(x);}else if(ch&&/[0-9a-z.(]/.test(ch)){const l=v,r=power();v=x=>l(x)*r(x);}else return v;}}
+  function unary(){if(s[i]==='-'){i++;const f=unary();return x=>-f(x);}if(s[i]==='+'){i++;return unary();}return power();}
+  function power(){const b=atom();if(s[i]==='^'){i++;const e=unary();return x=>Math.pow(b(x),e(x));}return b;}
+  function atom(){
+    const ch=s[i];
+    if(ch==='('){i++;const v=expr();if(s[i++]!==')')throw Error('A bracket is missing');return v;}
+    const num=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));if(num){i+=num[0].length;const n=parseFloat(num[0]);return ()=>n;}
+    const rest=s.slice(i);
+    for(const n of names)if(rest.startsWith(n)&&rest[n.length]==='('){i+=n.length;const a=atom(),fn=F[n];return x=>fn(a(x));}
+    if(rest.startsWith('pi')){i+=2;return ()=>Math.PI;}
+    if(ch==='x'){i++;return x=>x;}
+    if(ch==='e'){i++;return ()=>Math.E;}
+    throw Error(ch?'Goop does not know "'+rest.match(/^[a-z]+|./)[0]+'"':'Something is missing at the end');
+  }
+  const f=expr();if(i<s.length)throw Error('Goop does not know "'+s[i]+'" here');return f;
+};
+tabs.push({id:'graph',name:'Graphs',build(signal){
+  const w=el('div',null,'scBox scGraph');const COLORS=['#86efac','#93c5fd','#fca5a5'];
+  const saved=read('goop-graph',['x^2','2sin(x)','']);const fns=[];const errs=[];
+  const c=el('canvas');c.width=900;c.height=560;const out=el('p','','scMeta');
+  let view=read('goop-graph-view',{cx:0,cy:0,scale:40});
+  const eqs=saved.map((v,k)=>{const row=el('div',null,'eq');const dot=el('span',null,'dot');dot.style.background=COLORS[k];const i=input('y = …  e.g. x^2 - 3',v);i.setAttribute('aria-label','Equation '+(k+1));
+    i.oninput=()=>{saved[k]=i.value;write('goop-graph',saved);compile();draw();};row.append(dot,i);return row;});
+  const zoom=f=>{view.scale=Math.min(4000,Math.max(2,view.scale*f));write('goop-graph-view',view);draw();};
+  const tools=el('div',null,'scRow');tools.append(button('Zoom in',()=>zoom(1.5)),button('Zoom out',()=>zoom(1/1.5)),button('Reset view',()=>{view={cx:0,cy:0,scale:40};write('goop-graph-view',view);draw();}));
+  w.append(...eqs,tools,c,out,el('p','Use x, + - * / ^, brackets, pi, and sin cos tan sqrt abs log ln exp. Drag to move around, scroll or use the buttons to zoom.','scMeta'));
+  function compile(){saved.forEach((v,k)=>{fns[k]=null;errs[k]='';if(!v.trim())return;try{fns[k]=window.goopCompileMath(v);fns[k](1);}catch(e){errs[k]=e.message;}});
+    out.textContent=errs.map((e,k)=>e?'Line '+(k+1)+': '+e:'').filter(Boolean).join(' · ');}
+  const toPx=(x,y)=>[c.width/2+(x-view.cx)*view.scale,c.height/2-(y-view.cy)*view.scale];
+  function step(){const raw=80/view.scale,p=Math.pow(10,Math.floor(Math.log10(raw))),m=raw/p;return (m<2?2:m<5?5:10)*p;}
+  function draw(){
+    const g=c.getContext('2d'),W=c.width,H=c.height;g.fillStyle='#06110a';g.fillRect(0,0,W,H);
+    const st=step(),x0=view.cx-W/2/view.scale,x1=view.cx+W/2/view.scale,y0=view.cy-H/2/view.scale,y1=view.cy+H/2/view.scale;
+    g.font='13px system-ui';g.fillStyle='#6b8f76';g.lineWidth=1;
+    for(let x=Math.ceil(x0/st)*st;x<=x1;x+=st){const [px]=toPx(x,0);g.strokeStyle='#12301d';g.beginPath();g.moveTo(px,0);g.lineTo(px,H);g.stroke();if(Math.abs(x)>st/2){const [,py]=toPx(0,0);g.fillText(+x.toPrecision(6)+'',px+2,Math.min(H-4,Math.max(14,py+14)));}}
+    for(let y=Math.ceil(y0/st)*st;y<=y1;y+=st){const [,py]=toPx(0,y);g.strokeStyle='#12301d';g.beginPath();g.moveTo(0,py);g.lineTo(W,py);g.stroke();if(Math.abs(y)>st/2){const [px]=toPx(0,0);g.fillText(+y.toPrecision(6)+'',Math.min(W-40,Math.max(2,px+4)),py-3);}}
+    const [ax,ay]=toPx(0,0);g.strokeStyle='#5f8a6c';g.lineWidth=2;g.beginPath();g.moveTo(0,ay);g.lineTo(W,ay);g.moveTo(ax,0);g.lineTo(ax,H);g.stroke();
+    fns.forEach((f,k)=>{if(!f)return;g.strokeStyle=COLORS[k];g.lineWidth=3;g.beginPath();let pen=false,prev=null;
+      for(let px=0;px<=W;px++){const x=view.cx+(px-W/2)/view.scale;let y;try{y=f(x);}catch{y=NaN;}
+        if(!Number.isFinite(y)||(prev!==null&&Math.abs(y-prev)*view.scale>H*2)){pen=false;prev=Number.isFinite(y)?y:null;continue;}
+        const py=H/2-(y-view.cy)*view.scale;if(pen)g.lineTo(px,py);else{g.moveTo(px,py);pen=true;}prev=y;}
+      g.stroke();});
+  }
+  let drag=null;
+  c.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,cx:view.cx,cy:view.cy};c.setPointerCapture(e.pointerId);},{signal});
+  c.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect(),k=c.width/r.width;
+    if(drag){view.cx=drag.cx-(e.clientX-drag.x)*k/view.scale;view.cy=drag.cy+(e.clientY-drag.y)*k/view.scale;draw();return;}
+    const x=view.cx+((e.clientX-r.left)*k-c.width/2)/view.scale;const parts=fns.map((f,kk)=>{if(!f)return '';const y=f(x);return Number.isFinite(y)?'y'+(kk+1)+' = '+(+y.toPrecision(5)):'';}).filter(Boolean);
+    if(!errs.some(Boolean))out.textContent='x = '+(+x.toPrecision(5))+(parts.length?' · '+parts.join(' · '):'');},{signal});
+  c.addEventListener('pointerup',()=>{if(drag){drag=null;write('goop-graph-view',view);}},{signal});
+  c.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.2:1/1.2);},{signal,passive:false});
+  compile();draw();return w;
+}});
+
+// ---------- Dictionary and thesaurus (dictionaryapi.dev and Datamuse, both free) ----------
+tabs.push({id:'dict',name:'Dictionary',build(){
+  const w=el('div',null,'scBox scDict');const q=input('Look up a word');const res=el('div');
+  const go=async word=>{word=String(word||q.value).trim().toLowerCase();if(!word)return;q.value=word;write('goop-dict-last',word);res.textContent='Looking up “'+word+'”…';
+    try{
+      const [d,syn,ant]=await Promise.all([fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(word)).then(r=>r.ok?r.json():null).catch(()=>null),
+        fetch('https://api.datamuse.com/words?max=24&rel_syn='+encodeURIComponent(word)).then(r=>r.ok?r.json():[]).catch(()=>[]),
+        fetch('https://api.datamuse.com/words?max=12&rel_ant='+encodeURIComponent(word)).then(r=>r.ok?r.json():[]).catch(()=>[])]);
+      res.replaceChildren();
+      if(!Array.isArray(d)||!d.length){res.append(el('p','No definition found for “'+word+'”. Check the spelling.'));}
+      else{const e=d[0];const head=el('div',null,'scRow');head.append(el('h3',e.word));const ph=(e.phonetics||[]).find(p=>p.text)?.text||e.phonetic;if(ph)head.append(el('span',ph,'scMeta'));
+        const audio=(e.phonetics||[]).find(p=>p.audio)?.audio;if(audio)head.append(button('Hear it',()=>{try{new Audio(audio).play();}catch{}}));res.append(head);
+        for(const entry of d.slice(0,2))for(const m of entry.meanings||[]){res.append(el('div',m.partOfSpeech,'pos'));const ol=el('ol');
+          for(const def of (m.definitions||[]).slice(0,4)){const li=el('li',def.definition);if(def.example){li.append(el('div','“'+def.example+'”','ex'));}ol.append(li);}res.append(ol);}}
+      const words=(list,title)=>{if(!list.length)return;res.append(el('div',title,'pos'));const ch=el('div',null,'scChips');for(const x of list)ch.append(button(x.word,()=>go(x.word)));res.append(ch);};
+      words(syn,'Similar words');words(ant,'Opposites');
+    }catch(e){res.textContent='Could not look that up: '+e.message;}};
+  q.onkeydown=e=>{if(e.key==='Enter')go();};const row=el('div',null,'scRow');row.append(button('Look up',()=>go(),'primary'));
+  w.append(q,row,res);const last=read('goop-dict-last','');if(last){q.value=last;}return w;
+}});
+
+// ---------- Citation maker (MLA 9 and APA 7) ----------
+tabs.push({id:'cite',name:'Citations',build(){
+  const w=el('div',null,'scBox scCite');const kind=el('select');[['web','Website'],['book','Book']].forEach(([v,l])=>kind.add(new Option(l,v)));
+  const f=read('goop-cite',{kind:'web',authors:'',title:'',site:'',date:'',url:'',accessed:new Date().toISOString().slice(0,10)});kind.value=f.kind;
+  const fields={authors:input('Authors, e.g. Jane Smith; Ali Khan',f.authors),title:input('Title',f.title),site:input('Website or publisher',f.site),date:input('Date published (or year)',f.date),url:input('Link (https://…)',f.url),accessed:input('Date you used it',f.accessed,'date')};
+  const labels={authors:'Author(s)',title:'Title',site:'Website or publisher',date:'Published',url:'Link',accessed:'Accessed'};
+  const out=el('div',null,'out');const find=input('Find a book by title to fill this in');const hits=el('div',null,'scChips');
+  w.append(el('p','Fill in what you know. Leave a box empty if it does not apply.','scMeta'),kind);
+  for(const k of Object.keys(fields)){const l=el('label',labels[k]);l.style.display='grid';l.append(fields[k]);fields[k].oninput=update;w.append(l);}
+  const bookRow=el('div',null,'scRow');bookRow.append(button('Find book',async()=>{const t=find.value.trim();if(!t)return;hits.textContent='Searching Open Library…';
+    try{const r=await (await fetch('https://openlibrary.org/search.json?limit=6&fields=title,author_name,publisher,first_publish_year&title='+encodeURIComponent(t))).json();hits.replaceChildren();
+      for(const b of r.docs||[])hits.append(button(b.title+(b.author_name?' · '+b.author_name[0]:'')+(b.first_publish_year?' ('+b.first_publish_year+')':''),()=>{kind.value='book';fields.title.value=b.title||'';fields.authors.value=(b.author_name||[]).slice(0,5).join('; ');fields.site.value=(b.publisher||[])[0]||'';fields.date.value=b.first_publish_year?String(b.first_publish_year):'';fields.url.value='';update();}));
+      if(!hits.children.length)hits.textContent='No books found.';}catch(e){hits.textContent='Could not search: '+e.message;}}));
+  w.append(el('hr'),find,bookRow,hits,el('h3','Your citation'),out);
+  const MONTHS=['Jan.','Feb.','Mar.','Apr.','May','June','July','Aug.','Sept.','Oct.','Nov.','Dec.'],APAM=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const parseDate=s=>{s=String(s||'').trim();if(!s)return null;if(/^\d{4}$/.test(s))return {y:+s};const d=new Date(s.length===10?s+'T12:00':s);return isNaN(d)?{raw:s}:{y:d.getFullYear(),m:d.getMonth(),d:d.getDate()};};
+  const people=s=>String(s||'').split(/;|\band\b|&/).map(x=>x.trim()).filter(Boolean).map(n=>{if(n.includes(',')){const [l,...r]=n.split(',');return {last:l.trim(),first:r.join(',').trim()};}const p=n.split(/\s+/);return {last:p.pop(),first:p.join(' ')};});
+  function mla(){const a=people(fields.authors.value),t=fields.title.value.trim(),site=fields.site.value.trim(),d=parseDate(fields.date.value),acc=parseDate(fields.accessed.value),url=fields.url.value.trim().replace(/^https?:\/\//,'');
+    const md=x=>!x?'':x.raw||((x.d?x.d+' ':'')+(x.m!=null?MONTHS[x.m]+' ':'')+x.y);
+    let au='';if(a.length===1)au=a[0].last+(a[0].first?', '+a[0].first:'');else if(a.length===2)au=a[0].last+', '+a[0].first+', and '+a[1].first+' '+a[1].last;else if(a.length>2)au=a[0].last+', '+a[0].first+', et al';
+    const parts=[];if(au)parts.push([au.replace(/\.$/,'')+'.']);
+    if(kind.value==='book'){parts.push([t,true,'.']);const pub=[site,d&&(d.y||d.raw)].filter(Boolean).join(', ');if(pub)parts.push([pub+'.']);}
+    else{if(t)parts.push(['“'+t.replace(/[.]$/,'')+'.”']);const tail=[site&&[site,true],md(d)&&[md(d)],url&&[url]].filter(Boolean);tail.forEach((p,k)=>{parts.push([p[0],p[1],k===tail.length-1?'.':',']);});if(acc&&url)parts.push(['Accessed '+md(acc)+'.']);}
+    return parts;}
+  function apa(){const a=people(fields.authors.value),t=fields.title.value.trim(),site=fields.site.value.trim(),d=parseDate(fields.date.value),url=fields.url.value.trim();
+    const ini=f=>f.split(/[\s-]+/).filter(Boolean).map(x=>x[0].toUpperCase()+'.').join(' ');
+    const names=a.map(p=>p.last+(p.first?', '+ini(p.first):''));let au=names.length<=1?names[0]||'':names.slice(0,-1).join(', ')+', & '+names[names.length-1];
+    const date=!d?'(n.d.).':d.raw?'('+d.raw+').':'('+d.y+(kind.value==='web'&&d.m!=null?', '+APAM[d.m]+(d.d?' '+d.d:''):'')+').';
+    const parts=[];if(au)parts.push([au+' '+date]);else parts.push([date]);
+    if(kind.value==='book'){parts.push([t,true,'.']);if(site)parts.push([site+'.']);}else{parts.push([t,true,'.']);if(site)parts.push([site+'.']);if(url)parts.push([url]);}
+    if(!au&&t){parts.shift();parts.splice(1,0,[date]);}
+    return parts;}
+  const render=(label,parts)=>{const p=el('p');p.append(el('b',label+': '));const text=[];for(const [s,it,end] of parts){if(!s)continue;const span=el(it?'i':'span',s);p.append(span,end||'',' ');text.push(s+(end||''));}
+    const copy=button('Copy',async()=>{try{await navigator.clipboard.writeText(text.join(' '));(window.goopToast||alert)('Copied ('+label+').');}catch{prompt('Copy:',text.join(' '));}});copy.style.marginLeft='6px';p.append(copy);return p;};
+  function update(){const v={kind:kind.value};for(const k of Object.keys(fields))v[k]=fields[k].value;write('goop-cite',v);fields.url.parentElement.hidden=fields.accessed.parentElement.hidden=kind.value==='book';out.replaceChildren(render('MLA',mla()),render('APA',apa()),el('p','Check your teacher’s rules: some want extra details. Titles in italics are shown slanted.','scMeta'));}
+  kind.onchange=update;update();return w;
+}});
+
+// ---------- Unit converter ----------
+tabs.push({id:'units',name:'Units',build(){
+  const U={Length:{m:1,km:1000,cm:.01,mm:.001,mi:1609.344,yd:.9144,ft:.3048,in:.0254},Mass:{kg:1,g:.001,mg:1e-6,lb:.45359237,oz:.028349523125,'t (tonne)':1000},
+    Volume:{L:1,mL:.001,'gal (US)':3.785411784,'qt (US)':.946352946,'cup (US)':.2365882365,'fl oz (US)':.0295735295625,'m³':1000},Speed:{'m/s':1,'km/h':1/3.6,mph:.44704,knot:.514444},
+    Area:{'m²':1,'km²':1e6,'cm²':1e-4,hectare:1e4,acre:4046.8564224,'ft²':.09290304,'mi²':2589988.110336},Time:{s:1,min:60,h:3600,day:86400,week:604800,year:31557600},
+    Data:{B:1,KB:1e3,MB:1e6,GB:1e9,TB:1e12,KiB:1024,MiB:1048576,GiB:1073741824},Temperature:{'°C':'c','°F':'f',K:'k'}};
+  const w=el('div',null,'scBox');const cat=el('select');Object.keys(U).forEach(k=>cat.add(new Option(k)));const a=input('Number','1','number');const from=el('select'),to=el('select');const out=el('p','','scClock');out.style.fontSize='2rem';
+  const st=read('goop-units',{cat:'Length',from:'mi',to:'km',v:'1'});cat.value=st.cat;a.value=st.v;
+  const fill=()=>{for(const s of [from,to]){s.replaceChildren();Object.keys(U[cat.value]).forEach(u=>s.add(new Option(u)));}const keys=Object.keys(U[cat.value]);from.value=keys.includes(st.from)?st.from:keys[0];to.value=keys.includes(st.to)?st.to:keys[1];};
+  const conv=(v,f,t)=>{if(cat.value!=='Temperature')return v*U[cat.value][f]/U[cat.value][t];const toC={c:x=>x,f:x=>(x-32)*5/9,k:x=>x-273.15}[U.Temperature[f]](v);return {c:x=>x,f:x=>x*9/5+32,k:x=>x+273.15}[U.Temperature[t]](toC);};
+  const run=()=>{const v=parseFloat(a.value);Object.assign(st,{cat:cat.value,from:from.value,to:to.value,v:a.value});write('goop-units',st);out.textContent=Number.isFinite(v)?(+v)+' '+from.value+' = '+(+conv(v,from.value,to.value).toPrecision(8))+' '+to.value:'Type a number';};
+  cat.onchange=()=>{fill();run();};a.oninput=run;from.onchange=run;to.onchange=run;
+  const row=el('div',null,'scRow');row.append(a,from,button('Swap',()=>{const x=from.value;from.value=to.value;to.value=x;run();}),to);a.style.maxWidth='10em';from.style.width=to.style.width='auto';
+  fill();run();w.append(cat,row,out);return w;
+}});
+
+// ---------- Periodic table ----------
+const ELEMENTS='H,Hydrogen,1.008|He,Helium,4.0026|Li,Lithium,6.94|Be,Beryllium,9.0122|B,Boron,10.81|C,Carbon,12.011|N,Nitrogen,14.007|O,Oxygen,15.999|F,Fluorine,18.998|Ne,Neon,20.180|Na,Sodium,22.990|Mg,Magnesium,24.305|Al,Aluminum,26.982|Si,Silicon,28.085|P,Phosphorus,30.974|S,Sulfur,32.06|Cl,Chlorine,35.45|Ar,Argon,39.95|K,Potassium,39.098|Ca,Calcium,40.078|Sc,Scandium,44.956|Ti,Titanium,47.867|V,Vanadium,50.942|Cr,Chromium,51.996|Mn,Manganese,54.938|Fe,Iron,55.845|Co,Cobalt,58.933|Ni,Nickel,58.693|Cu,Copper,63.546|Zn,Zinc,65.38|Ga,Gallium,69.723|Ge,Germanium,72.630|As,Arsenic,74.922|Se,Selenium,78.971|Br,Bromine,79.904|Kr,Krypton,83.798|Rb,Rubidium,85.468|Sr,Strontium,87.62|Y,Yttrium,88.906|Zr,Zirconium,91.224|Nb,Niobium,92.906|Mo,Molybdenum,95.95|Tc,Technetium,(98)|Ru,Ruthenium,101.07|Rh,Rhodium,102.91|Pd,Palladium,106.42|Ag,Silver,107.87|Cd,Cadmium,112.41|In,Indium,114.82|Sn,Tin,118.71|Sb,Antimony,121.76|Te,Tellurium,127.60|I,Iodine,126.90|Xe,Xenon,131.29|Cs,Cesium,132.91|Ba,Barium,137.33|La,Lanthanum,138.91|Ce,Cerium,140.12|Pr,Praseodymium,140.91|Nd,Neodymium,144.24|Pm,Promethium,(145)|Sm,Samarium,150.36|Eu,Europium,151.96|Gd,Gadolinium,157.25|Tb,Terbium,158.93|Dy,Dysprosium,162.50|Ho,Holmium,164.93|Er,Erbium,167.26|Tm,Thulium,168.93|Yb,Ytterbium,173.05|Lu,Lutetium,174.97|Hf,Hafnium,178.49|Ta,Tantalum,180.95|W,Tungsten,183.84|Re,Rhenium,186.21|Os,Osmium,190.23|Ir,Iridium,192.22|Pt,Platinum,195.08|Au,Gold,196.97|Hg,Mercury,200.59|Tl,Thallium,204.38|Pb,Lead,207.2|Bi,Bismuth,208.98|Po,Polonium,(209)|At,Astatine,(210)|Rn,Radon,(222)|Fr,Francium,(223)|Ra,Radium,(226)|Ac,Actinium,(227)|Th,Thorium,232.04|Pa,Protactinium,231.04|U,Uranium,238.03|Np,Neptunium,(237)|Pu,Plutonium,(244)|Am,Americium,(243)|Cm,Curium,(247)|Bk,Berkelium,(247)|Cf,Californium,(251)|Es,Einsteinium,(252)|Fm,Fermium,(257)|Md,Mendelevium,(258)|No,Nobelium,(259)|Lr,Lawrencium,(266)|Rf,Rutherfordium,(267)|Db,Dubnium,(268)|Sg,Seaborgium,(269)|Bh,Bohrium,(270)|Hs,Hassium,(277)|Mt,Meitnerium,(278)|Ds,Darmstadtium,(281)|Rg,Roentgenium,(282)|Cn,Copernicium,(285)|Nh,Nihonium,(286)|Fl,Flerovium,(289)|Mc,Moscovium,(290)|Lv,Livermorium,(293)|Ts,Tennessine,(294)|Og,Oganesson,(294)'.split('|').map((x,i)=>{const [sym,name,mass]=x.split(',');return {n:i+1,sym,name,mass};});
+const inR=(n,a,b)=>n>=a&&n<=b;
+function place(n){
+  if(n===1)return [1,1];if(n===2)return [1,18];
+  for(const [p,a,b] of [[2,3,10],[3,11,18]]){if(inR(n,a,b)){const k=n-a;return [p,k<2?k+1:k+10];}}
+  if(inR(n,19,36))return [4,n-18];if(inR(n,37,54))return [5,n-36];
+  for(const [p,a] of [[6,55],[7,87]]){const k=n-a;if(k>31)continue;if(k<2)return [p,k+1];if(k<17)return [p+3,k-2+3];return [p,k-13];}
+  return [1,1];
+}
+function kind(n){
+  if([3,11,19,37,55,87].includes(n))return ['alkali','Alkali metal'];if([4,12,20,38,56,88].includes(n))return ['alkaline','Alkaline earth metal'];
+  if(inR(n,57,71))return ['lanthanide','Lanthanide'];if(inR(n,89,103))return ['actinide','Actinide'];
+  if([2,10,18,36,54,86,118].includes(n))return ['noble','Noble gas'];if([9,17,35,53,85,117].includes(n))return ['halogen','Halogen'];
+  if([1,6,7,8,15,16,34].includes(n))return ['nonmetal','Nonmetal'];if([5,14,32,33,51,52].includes(n))return ['metalloid','Metalloid'];
+  if([13,31,49,50,81,82,83,84,113,114,115,116].includes(n))return ['post','Post-transition metal'];return ['transition','Transition metal'];
+}
+const STATE=n=>[1,2,7,8,9,10,17,18,36,54,86].includes(n)?'Gas':[35,80].includes(n)?'Liquid':n>=104?'Solid (expected; made in labs)':'Solid';
+tabs.push({id:'ptable',name:'Periodic table',build(){
+  const w=el('div',null,'scBox');const grid=el('div',null,'ptable');const info=el('div','Click an element to see its details.','scAnswer');const q=input('Find an element by name, symbol or number');
+  for(const e of ELEMENTS){const [r,c]=place(e.n);const b=el('button');b.type='button';b.className=kind(e.n)[0];b.style.gridRow=String(r>7?r+1:r);b.style.gridColumn=String(c);
+    b.append(el('small',String(e.n)),el('b',e.sym));b.title=e.name;b.onclick=()=>show(e);e.btn=b;grid.append(b);}
+  const gap=el('div',null,'gap');gap.style.gridRow='8';grid.append(gap);
+  function show(e){const [r,c]=place(e.n),[,k]=kind(e.n);info.textContent=e.name+' ('+e.sym+') · Atomic number '+e.n+' · Atomic mass '+e.mass+' · '+k+' · '+STATE(e.n)+' at room temperature · Period '+(r>7?r-3:r)+(r>7?'':' · Group '+c);}
+  q.oninput=()=>{const t=q.value.trim().toLowerCase();for(const e of ELEMENTS)e.btn.style.opacity=!t||e.name.toLowerCase().includes(t)||e.sym.toLowerCase()===t||String(e.n)===t?'1':'.25';const hit=ELEMENTS.find(e=>e.sym.toLowerCase()===t||String(e.n)===t||e.name.toLowerCase()===t);if(hit)show(hit);};
+  w.append(q,grid,info);return w;
+}});
+
+// ---------- Math drills ----------
+tabs.push({id:'drills',name:'Math drills',build(signal){
+  const w=el('div',null,'scBox scDrill');const op=el('select');[['+','Adding'],['-','Taking away'],['×','Times tables'],['÷','Dividing'],['mix','Mixed']].forEach(([v,l])=>op.add(new Option(l,v)));
+  const lvl=el('select');[['1','Easy'],['2','Medium'],['3','Hard']].forEach(([v,l])=>lvl.add(new Option(l,v)));const st=read('goop-drills',{op:'×',lvl:'1'});op.value=st.op;lvl.value=st.lvl;
+  const q=el('div','Press Start','q');const ans=input('Answer','', 'number');ans.disabled=true;const info=el('p','60 seconds. Type the answer and press Enter.','scMeta');let timer=0,end=0,score=0,cur=null,misses=[];
+  signal.addEventListener('abort',()=>clearInterval(timer));
+  const best=()=>read('goop-drill-best',{})[op.value+lvl.value]||0;
+  const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+  function next(){const L=Number(lvl.value);let o=op.value==='mix'?['+','-','×','÷'][R(0,3)]:op.value;let a,b,v;
+    if(o==='+'){const m=[10,50,500][L-1];a=R(1,m);b=R(1,m);v=a+b;}else if(o==='-'){const m=[10,50,500][L-1];a=R(1,m);b=R(0,a);v=a-b;}
+    else if(o==='×'){const m=[10,12,20][L-1];a=R(2,m);b=R(2,m);v=a*b;}else{const m=[10,12,20][L-1];b=R(2,m);v=R(2,m);a=b*v;}
+    cur={text:a+' '+o+' '+b,v};q.textContent=cur.text+' = ?';ans.value='';}
+  function stop(){clearInterval(timer);ans.disabled=true;const b=read('goop-drill-best',{});const key=op.value+lvl.value;const nb=score>(b[key]||0);if(nb){b[key]=score;write('goop-drill-best',b);}
+    q.textContent=score+' right';info.textContent=(nb?'New best! ':'Best: '+best()+'. ')+(misses.length?'To practise: '+misses.slice(0,6).join(', '):'No mistakes!');go.textContent='Start again';}
+  const go=button('Start',()=>{Object.assign(st,{op:op.value,lvl:lvl.value});write('goop-drills',st);score=0;misses=[];end=Date.now()+60000;ans.disabled=false;ans.focus();next();clearInterval(timer);
+    timer=setInterval(()=>{const left=Math.max(0,Math.ceil((end-Date.now())/1000));info.textContent=left+' s left · '+score+' right';if(!left)stop();},250);},'primary');
+  ans.onkeydown=e=>{if(e.key!=='Enter'||!cur||ans.disabled)return;e.preventDefault();if(Number(ans.value)===cur.v)score++;else misses.push(cur.text+' = '+cur.v);next();};
+  const row=el('div',null,'scRow');row.append(op,lvl,go);op.style.width=lvl.style.width='auto';w.append(row,q,ans,info,el('p','Best for this mode: '+best(),'scMeta'));return w;
+}});
+
+// ---------- Class schedule and break countdown ----------
+const DAY=86400000;
+window.goopSchedule=()=>read('goop-schedule',[]);
+window.goopCurrentPeriod=()=>{const now=new Date();if(now.getDay()===0||now.getDay()===6)return null;const mins=now.getHours()*60+now.getMinutes();
+  const toM=s=>{const [h,m]=String(s).split(':').map(Number);return h*60+m;};const list=window.goopSchedule().filter(p=>p.start&&p.end).sort((a,b)=>toM(a.start)-toM(b.start));
+  const cur=list.find(p=>mins>=toM(p.start)&&mins<toM(p.end));const next=list.find(p=>toM(p.start)>mins);return {cur,left:cur?toM(cur.end)-mins:0,next,nextIn:next?toM(next.start)-mins:0};};
+const defaultBreaks=()=>{const y=new Date().getFullYear();return [{name:'Winter break',date:y+'-12-21'},{name:'Spring break',date:(y+1)+'-03-23'},{name:'Summer',date:(y+1)+'-06-05'}];};
+window.goopBreaks=()=>{const list=read('goop-breaks',null)||defaultBreaks();const today=new Date();today.setHours(0,0,0,0);
+  return list.filter(b=>b.date).map(b=>{let d=new Date(b.date+'T00:00');while(d<today)d=new Date(d.getFullYear()+1,d.getMonth(),d.getDate());return {...b,days:Math.round((d-today)/DAY),when:d};}).sort((a,b)=>a.days-b.days);};
+tabs.push({id:'sched',name:'Schedule',build(signal){
+  const w=el('div',null,'scBox scSched');const now=el('p','','now');const list=read('goop-schedule',[]);const table=el('table');
+  const breaks=read('goop-breaks',null)||defaultBreaks();const bt=el('table');const bOut=el('div');
+  const paint=()=>{const p=window.goopCurrentPeriod();now.textContent=!p?'No classes today. Enjoy the weekend!':p.cur?'Now: '+p.cur.name+' · '+p.left+' min left'+(p.next?' · Next: '+p.next.name+' at '+p.next.start:''):p.next?'Next: '+p.next.name+' in '+p.nextIn+' min':'Classes are done for today.';
+    bOut.replaceChildren(...window.goopBreaks().map(b=>el('p',(b.days===0?b.name+' starts today!':b.days+' day'+(b.days===1?'':'s')+' until '+b.name)+' ('+b.when.toLocaleDateString()+')')));};
+  const rows=()=>{table.replaceChildren();list.forEach((p,k)=>{const tr=el('tr');const n=input('Class',p.name);const s=input('','' ,'time');s.value=p.start||'';const e=input('','','time');e.value=p.end||'';
+    const save=()=>{list[k]={name:n.value,start:s.value,end:e.value};write('goop-schedule',list);paint();};n.oninput=save;s.onchange=save;e.onchange=save;
+    for(const x of [n,s,e]){const td=el('td');td.append(x);tr.append(td);}const td=el('td');td.append(button('Remove',()=>{list.splice(k,1);write('goop-schedule',list);rows();paint();}));tr.append(td);table.append(tr);});};
+  const brows=()=>{bt.replaceChildren();breaks.forEach((b,k)=>{const tr=el('tr');const n=input('Name',b.name);const d=input('','','date');d.value=b.date;const save=()=>{breaks[k]={name:n.value,date:d.value};write('goop-breaks',breaks);paint();};n.oninput=save;d.onchange=save;
+    const a=el('td'),bb=el('td'),c=el('td');a.append(n);bb.append(d);c.append(button('Remove',()=>{breaks.splice(k,1);write('goop-breaks',breaks);brows();paint();}));tr.append(a,bb,c);bt.append(tr);});};
+  const add=el('div',null,'scRow');add.append(button('Add a class',()=>{const last=list[list.length-1];list.push({name:'',start:last?.end||'08:00',end:''});write('goop-schedule',list);rows();}));
+  const addB=el('div',null,'scRow');addB.append(button('Add a break or date',()=>{breaks.push({name:'',date:''});write('goop-breaks',breaks);brows();}));
+  rows();brows();paint();const t=setInterval(paint,30000);signal.addEventListener('abort',()=>clearInterval(t));
+  w.append(now,el('h3','Your classes (school days)'),table,add,el('h3','Countdown to breaks'),bOut,bt,addB,el('p','Your schedule shows on Home too. Dates are examples: change them to match your school.','scMeta'));return w;
+}});
+
+// ---------- Typing lessons ----------
+const LESSONS=[['Home row','asdfjkl;',0],['Home row words','asdfjkl;',1],['Top row','qwertyuiop',0],['Top and home','asdfjkl;qwertyuiop',1],['Bottom row','zxcvbnm,.',0],['All letters','abcdefghijklmnopqrstuvwxyz',1],['Capitals','ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',1],['Numbers','1234567890',0],['Common words','',2],['Sentences','',3]];
+const WORDS='the of and to in is you that it he was for on are as with his they at be this have from or one had by word but not what all were we when your can said there use an each which she do how their if will up other about out many then them these so some her would make like him into time has look two more write go see number no way could people my than first water been call who oil its now find long down day did get come made may part'.split(' ');
+const SENT=['The quick brown fox jumps over the lazy dog.','Practice a little every day and your speed will grow.','Keep your eyes on the screen, not on your hands.','Good posture helps you type faster and longer.','Goop has games, movies, music and more in one place.','Small steps every day add up to big results.'];
+tabs.push({id:'typing',name:'Typing lessons',build(){
+  const w=el('div',null,'scBox scType');const done=read('goop-typing-done',{});const pick=el('div',null,'lessons');const text=el('div',null,'text');const box=el('textarea');box.rows=2;box.placeholder='Click here and start typing';box.spellcheck=false;box.autocapitalize='off';box.setAttribute('autocomplete','off');
+  const stats=el('p','','scMeta');let cur=read('goop-typing-cur',0),target='',start=0;
+  const make=k=>{const [,keys,mode]=LESSONS[k];const R=n=>Math.floor(Math.random()*n);
+    if(mode===3)return SENT[R(SENT.length)]+' '+SENT[R(SENT.length)];if(mode===2)return Array.from({length:14},()=>WORDS[R(WORDS.length)]).join(' ');
+    if(mode===1){const ok=WORDS.filter(x=>[...x].every(ch=>keys.toLowerCase().includes(ch)));const pool=ok.length>5&&!/[A-Z]/.test(keys)?ok:null;
+      return Array.from({length:10},()=>pool?pool[R(pool.length)]:Array.from({length:3+R(4)},()=>keys[R(keys.length)]).join('')).join(' ');}
+    return Array.from({length:10},()=>Array.from({length:3+R(3)},()=>keys[R(keys.length)]).join('')).join(' ');};
+  function load(k){cur=k;write('goop-typing-cur',k);target=make(k);box.value='';start=0;box.disabled=false;drawPick();paint();}
+  function drawPick(){pick.replaceChildren(...LESSONS.map(([n],k)=>{const b=button((done[k]?'✓ ':'')+(k+1)+'. '+n,()=>load(k));if(done[k])b.classList.add('done');if(k===cur)b.setAttribute('aria-pressed','true');return b;}));}
+  function paint(){const typed=box.value;text.replaceChildren();let errors=0;[...target].forEach((ch,i)=>{const s=el('span',ch);if(i<typed.length){if(typed[i]===ch)s.className='ok';else{s.className='bad';errors++;}}else if(i===typed.length)s.className='cur';text.append(s);});
+    const mins=start?(Date.now()-start)/60000:0,wpm=mins>0?Math.round(typed.length/5/mins):0,acc=typed.length?Math.round(100*(typed.length-errors)/typed.length):100;
+    stats.textContent='Speed '+wpm+' words a minute · Accuracy '+acc+'%'+(read('goop-typing-best',0)?' · Best speed '+read('goop-typing-best',0):'');
+    if(typed.length>=target.length){box.disabled=true;const pass=acc>=90;if(pass){done[cur]=Math.max(done[cur]||0,wpm);write('goop-typing-done',done);if(wpm>read('goop-typing-best',0))write('goop-typing-best',wpm);}
+      stats.textContent+=pass?' · Passed! Next lesson unlocked.':' · Aim for 90% accuracy to pass. Try again.';drawPick();
+      const again=el('div',null,'scRow');again.append(button('Try again',()=>load(cur)));if(pass&&cur<LESSONS.length-1)again.append(button('Next lesson',()=>load(cur+1),'primary'));
+      again.append(button('Race a friend',()=>{try{window.goopOpenGame?.({source:'offline',name:'Typing race'});}catch{}}));stats.append(again);}}
+  box.oninput=()=>{if(!start)start=Date.now();if(box.value.length>target.length)box.value=box.value.slice(0,target.length);paint();};
+  box.onpaste=e=>e.preventDefault();
+  w.append(el('p','Put your fingers on the home row: left hand on A S D F, right hand on J K L ;. Thumbs on the space bar.','scMeta'),pick,text,box,stats);load(Math.min(cur,LESSONS.length-1));return w;
+}});
 })();
 
 /* ===== Play a friend: online games (Tic-Tac-Toe, Connect 4, chess, checkers, battleship, Goop Cards, trivia night, typing race) ===== */
@@ -17103,7 +17821,7 @@ window.goopPrograms.school=function(root,signal){
   const box=el('div',null,'school');root.append(box);
   let tab=read('goop-school-tab','study');let timer=0;signal.addEventListener('abort',()=>clearInterval(timer));
   const tabs=el('div',null,'scTabs');const body=el('div');
-  for(const [id,name] of [['study','Study timer'],['homework','Homework helper'],['cards','Flashcards'],['boss','Boss screen']]){const b=button(name,()=>{tab=id;write('goop-school-tab',id);draw();});b.dataset.tab=id;tabs.append(b);}
+  for(const [id,name] of [['study','Study timer'],['homework','Homework helper'],['cards','Flashcards'],['boss','Boss screen'],...(window.goopSchoolTabs||[]).map(t=>[t.id,t.name])]){const b=button(name,()=>{tab=id;write('goop-school-tab',id);draw();});b.dataset.tab=id;tabs.append(b);}
   box.append(el('h2','School'),el('p','Focus tools for homework and studying.','scMeta'),tabs,body);
   const ask=async(prompt,out,opts)=>{out.textContent='Goop AI is thinking on this device… The first time, it downloads the model.';
     try{const r=await window.goopStartAI()(prompt,t=>{out.textContent=t;},opts);out.textContent=r.text;return r.text;}catch(e){out.textContent='Goop AI could not answer: '+e.message;return '';}};
@@ -17164,7 +17882,7 @@ window.goopPrograms.school=function(root,signal){
     w.append(el('p','The boss screen instantly covers Goop with a plain document full of school notes, pauses videos and changes the tab title. Press Esc twice, or the boss key again, to come back.'),row,button('Show the boss screen now',()=>bossScreen(),'primary'),
       el('p','Different from the panic key in Settings, which leaves Goop for another website.','scMeta'));return w;
   }
-  function draw(){for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.tab===tab));clearInterval(timer);body.replaceChildren(({study,homework,cards,boss}[tab]||study)());}
+  function draw(){for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.tab===tab));clearInterval(timer);body.replaceChildren(({study,homework,cards,boss,...Object.fromEntries((window.goopSchoolTabs||[]).map(t=>[t.id,()=>t.build(signal)]))}[tab]||study)());}
   draw();
 };
 if(!document.querySelector('template[data-screen="credits"]')){const t=document.createElement('template');t.dataset.screen='credits';document.body.append(t);}
