@@ -11498,7 +11498,7 @@ for(const k of fields)$(k).addEventListener('change',updateSettings);
 $('exportSettings').onclick=()=>{let blob=new Blob([JSON.stringify({settings,bookmarks},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='goop-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('clearData').onclick=()=>{if(!confirm('Reset all Goop settings and bookmarks?'))return;settings={...defaults};bookmarks=[];gameCache={};save();syncSettings();renderBookmarks();toast('Goop data reset')};
 
-const standaloneGames=[{"name": "2048"}, {"name": "Snake"}, {"name": "Tic Tac Toe"}, {"name": "Goop Flap"}, {"name": "Minesweeper"}, {"name": "Goop Word"}, {"name": "Sudoku"}, {"name": "Play a friend"}, {"name": "Online chess"}, {"name": "Online checkers"}, {"name": "Battleship"}, {"name": "Goop Cards"}, {"name": "Trivia night"}, {"name": "Typing race"}, {"name": "Mancala"}, {"name": "Dots and Boxes"}, {"name": "Draw and guess"}, {"name": "Mafia"}, {"name": "Snow Rider 3D"}, {"name": "Block Stacker"}, {"name": "Brick Breaker"}, {"name": "Nonograms"}, {"name": "Tile Match"}, {"name": "Pinball"}, {"name": "Goop Daily"}];
+const standaloneGames=[{"name": "2048"}, {"name": "Snake"}, {"name": "Tic Tac Toe"}, {"name": "Goop Flap"}, {"name": "Minesweeper"}, {"name": "Goop Word"}, {"name": "Sudoku"}, {"name": "Play a friend"}, {"name": "Online chess"}, {"name": "Online checkers"}, {"name": "Battleship"}, {"name": "Goop Cards"}, {"name": "Trivia night"}, {"name": "Typing race"}, {"name": "Mancala"}, {"name": "Dots and Boxes"}, {"name": "Draw and guess"}, {"name": "Mafia"}, {"name": "Reversi"}, {"name": "Word chain"}, {"name": "Spy words"}, {"name": "Liar’s dice"}, {"name": "Mini golf"}, {"name": "8-ball pool"}, {"name": "Snow Rider 3D"}, {"name": "Block Stacker"}, {"name": "Brick Breaker"}, {"name": "Nonograms"}, {"name": "Tile Match"}, {"name": "Pinball"}, {"name": "Goop Daily"}];
 sources.offline={label:'Built-in games',owner:'',file:''};
 const originalShowGames=showGames;
 showGames=async function(q=''){
@@ -11513,7 +11513,7 @@ showGames=async function(q=''){
  if(!n.childElementCount)notice('No matching built-in games.');
 };
 
-const builtin={'2048':'game-2048',Snake:'game-snake','Tic Tac Toe':'game-tic-tac-toe','Goop Flap':'game-flap',Minesweeper:'game-mines','Goop Word':'game-word',Sudoku:'game-sudoku','Play a friend':'game-duel','Online chess':'game-duel','Online checkers':'game-duel',Battleship:'game-duel','Goop Cards':'game-duel','Trivia night':'game-duel','Typing race':'game-duel','Mancala':'game-duel','Dots and Boxes':'game-duel','Draw and guess':'game-duel','Mafia':'game-duel','Snow Rider 3D':'game-snowrider','Block Stacker':'game-stack','Brick Breaker':'game-bricks',Nonograms:'game-nono','Tile Match':'game-tiles',Pinball:'game-pinball','Goop Daily':'game-daily'};
+const builtin={'2048':'game-2048',Snake:'game-snake','Tic Tac Toe':'game-tic-tac-toe','Goop Flap':'game-flap',Minesweeper:'game-mines','Goop Word':'game-word',Sudoku:'game-sudoku','Play a friend':'game-duel','Online chess':'game-duel','Online checkers':'game-duel',Battleship:'game-duel','Goop Cards':'game-duel','Trivia night':'game-duel','Typing race':'game-duel','Mancala':'game-duel','Dots and Boxes':'game-duel','Draw and guess':'game-duel','Mafia':'game-duel','Reversi':'game-duel','Word chain':'game-duel','Spy words':'game-duel','Liar’s dice':'game-duel','Mini golf':'game-duel','8-ball pool':'game-duel','Snow Rider 3D':'game-snowrider','Block Stacker':'game-stack','Brick Breaker':'game-bricks',Nonograms:'game-nono','Tile Match':'game-tiles',Pinball:'game-pinball','Goop Daily':'game-daily'};
 const openBuiltin=name=>{window.goopDuelPick=window.goopDuelTiles?.[name]||'';goopNavigate(builtin[name]);if(window.goopDuelPick)window.dispatchEvent(new Event('goop-duel-pick'));};
 const multiplayer=[{name:'skribbl.io',url:'https://skribbl.io/'},{name:'Gartic Phone',url:'https://garticphone.com/'}];
 sources.multiplayer={label:'Multiplayer'};
@@ -18009,9 +18009,11 @@ document.head.append(css);
 const GAMES={ttt:['Tic-Tac-Toe','','2 players'],c4:['Connect 4','','2 players'],chess:['Chess','','2 players'],checkers:['Checkers','','2 players'],
   ships:['Battleship','','2 players'],mancala:['Mancala','','2 players · sow and capture stones'],dots:['Dots and Boxes','','2 players · close the most boxes'],
   cards:['Goop Cards','','2–4 players · match colours and symbols'],trivia:['Trivia night','','2–8 players · 10 questions'],typing:['Typing race','','2–8 players'],
-  draw:['Draw and guess','','2–8 players · one draws, the others guess'],mafia:['Mafia','','4–10 players · find the hidden mafia']};
+  draw:['Draw and guess','','2–8 players · one draws, the others guess'],mafia:['Mafia','','4–10 players · find the hidden mafia'],
+  reversi:['Reversi','','2 players · flip your opponent’s pieces'],words:['Word chain','','2–8 players · last letter starts the next word'],spy:['Spy words','','4–8 players · two teams, one-word clues'],
+  liars:['Liar’s dice','','2–6 players · bid or call liar'],golf:['Mini golf','','2–4 players · 9 holes'],pool:['8-ball pool','','2 players']};
 // Tiles in Built-in games that open a game directly.
-window.goopDuelTiles={'Online chess':'chess','Online checkers':'checkers','Battleship':'ships','Goop Cards':'cards','Trivia night':'trivia','Typing race':'typing','Mancala':'mancala','Dots and Boxes':'dots','Draw and guess':'draw','Mafia':'mafia'};
+window.goopDuelTiles={'Online chess':'chess','Online checkers':'checkers','Battleship':'ships','Goop Cards':'cards','Trivia night':'trivia','Typing race':'typing','Mancala':'mancala','Dots and Boxes':'dots','Draw and guess':'draw','Mafia':'mafia','Reversi':'reversi','Word chain':'words','Spy words':'spy','Liar’s dice':'liars','Mini golf':'golf','8-ball pool':'pool'};
 window.goopPrograms['game-duel']=function(root,signal){
   const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e;};
   const button=(l,f,c)=>{const b=el('button',l,c);b.type='button';b.onclick=f;return b;};
@@ -18043,9 +18045,10 @@ window.goopPrograms['game-duel']=function(root,signal){
   }
   function play(){
     clearInterval(timer);draw();
-    const fast=['trivia','typing','draw','mafia'].includes(state.game);
+    const fast=['trivia','typing','draw','mafia','words'].includes(state.game);
     clearInterval(timer);timer=setInterval(async()=>{if(root.hidden||!me)return;try{const d=await call('/'+me.id+'?key='+me.key);
       // Draw and guess and Mafia update in place within a round, so a drawing or a half-typed message is not lost.
+      if(d.game==='words'&&state.game==='words'&&d.seq===state.seq){state=d;live();return;}
       if(d.game===state.game&&(d.game==='draw'||d.game==='mafia')&&state.started&&d.started&&d.phase===state.phase&&d.winner===state.winner&&(d.round??d.day)===(state.round??state.day)){state=d;live();return;}
       // The typing race only rebuilds the screen when the race starts, ends or restarts, so the typing box keeps its text.
       if(d.game==='typing'&&state.started&&d.started&&d.text===state.text&&d.winner===state.winner){state=d;live();}
@@ -18056,6 +18059,7 @@ window.goopPrograms['game-duel']=function(root,signal){
     const s=state,n=names();
     if(!s.started)return s.max===2?'Waiting for your friend to join…':(s.players.length+' of up to '+s.max+' players here. '+(me.seat===0?'Press Start when everyone has joined.':'Waiting for '+n[0]+' to start.'));
     if(s.game==='mafia'&&s.won)return s.won==='town'?'The town wins!':'The mafia win!';
+    if(s.game==='spy'&&s.won!=null)return (s.won===0?'Red':'Blue')+' team wins!'+(s.myTeam===s.won?' That’s your team.':'');
     if(s.winner===-1)return 'Draw!';
     if(s.winner!==null)return s.winner===me.seat?'You win!':n[s.winner]+' wins';
     if(s.turn===null)return '';
@@ -18279,8 +18283,157 @@ window.goopPrograms['game-duel']=function(root,signal){
     };
     RENDER.mafiaLive();return wrap;
   };
+  // ================= Reversi, Word chain, Spy words, Liar's dice, Mini golf, 8-ball pool =================
+  {const st=document.createElement('style');st.textContent='.rvBoard{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;background:#14532d;padding:6px;border-radius:10px;width:min(100%,440px);aspect-ratio:1}'
+    +'.rvBoard button{border:0;border-radius:4px;background:#15803d;padding:0;display:grid;place-items:center;aspect-ratio:1}.rvBoard button.can::after{content:"";width:22%;height:22%;border-radius:50%;background:rgba(255,255,255,.45)}'
+    +'.rvBoard .disc{width:80%;height:80%;border-radius:50%;box-shadow:inset 0 -3px 0 rgba(0,0,0,.3)}.rvBoard .d0{background:#111}.rvBoard .d1{background:#f5f5f4}.rvBoard .last{outline:3px solid #fde047;outline-offset:-3px}'
+    +'.wcLetter{font-size:3rem;font-weight:800;line-height:1}.wcChain{display:flex;flex-wrap:wrap;gap:6px;max-width:680px}.wcChain span{padding:4px 10px;border-radius:999px;background:rgba(127,127,127,.18)}.wcChain span:last-child{background:rgba(34,197,94,.3);font-weight:700}'
+    +'.wcLives{display:flex;gap:10px;flex-wrap:wrap}.wcLives span{padding:4px 10px;border-radius:8px;border:1px solid rgba(127,127,127,.4)}.wcLives .now{border-color:#22c55e;box-shadow:0 0 0 2px rgba(34,197,94,.35)}.wcLives .out{opacity:.4;text-decoration:line-through}'
+    +'.spyGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:min(100%,720px)}.spyGrid button{min-height:58px;font-weight:700;text-transform:uppercase;font-size:clamp(.62rem,2.2vw,.9rem);border-radius:8px;border:2px solid rgba(127,127,127,.35);background:#e7e5e4;color:#1c1917;padding:4px;word-break:break-word}'
+    +'.spyGrid .k0{border-color:#dc2626}.spyGrid .k1{border-color:#2563eb}.spyGrid .kx{border-color:#111;border-width:3px}.spyGrid .shown.k0{background:#dc2626;color:#fff}.spyGrid .shown.k1{background:#2563eb;color:#fff}.spyGrid .shown.kn{background:#a8a29e;color:#292524}.spyGrid .shown.kx{background:#111;color:#fff}'
+    +'.spyTeams{display:flex;gap:14px;flex-wrap:wrap}.spyTeams div{padding:6px 10px;border-radius:8px}.spyTeams .t0{background:rgba(220,38,38,.18)}.spyTeams .t1{background:rgba(37,99,235,.18)}.spyTeams .now{outline:2px solid currentColor}'
+    +'.ldDice{display:flex;gap:8px;flex-wrap:wrap}.ldDie{width:44px;height:44px;border-radius:9px;background:#fff;color:#111;display:grid;place-items:center;font-size:1.4rem;font-weight:800;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2)}.ldDie.wild{background:#fde68a}.ldDie.hit{outline:3px solid #22c55e}'
+    +'.ldPeople{display:flex;gap:8px;flex-wrap:wrap}.ldPeople span{padding:4px 10px;border-radius:8px;border:1px solid rgba(127,127,127,.4)}.ldPeople .now{border-color:#22c55e}.ldPeople .out{opacity:.4}'
+    +'.shotCanvas{width:min(100%,820px);border-radius:12px;touch-action:none;cursor:crosshair;display:block}.golfCard{border-collapse:collapse;font-size:.85rem}.golfCard td,.golfCard th{border:1px solid rgba(127,127,127,.35);padding:2px 6px;text-align:center}';
+    document.head.append(st);}
+  // ---- Reversi ----
+  RENDER.reversi=s=>{
+    const wrap=el('div',null,'duel'),b=el('div',null,'rvBoard'),my=s.turn===me.seat&&s.winner===null,moves=new Set(s.moves||[]);
+    s.board.forEach((v,i)=>{const x=button('',my&&moves.has(i)?()=>void send({move:i}):null);x.setAttribute('aria-label','Square '+'abcdefgh'[i&7]+(8-(i>>3)));
+      if(v>=0){x.append(el('span',null,'disc d'+v));x.disabled=true;}else if(my&&moves.has(i))x.classList.add('can');else x.disabled=true;if(s.last===i)x.classList.add('last');b.append(x);});
+    const n=k=>s.board.filter(v=>v===k).length;
+    wrap.append(el('p',(s.players[0]||'')+' (dark) '+n(0)+' · '+(s.players[1]||'')+' (light) '+n(1)+(s.passed!==null&&s.passed!==undefined?' · '+s.players[s.passed]+' had no move and passed.':''),'hint'),b);return wrap;
+  };
+  // ---- Word chain ----
+  let wcDraft='';
+  RENDER.words=s=>{
+    const wrap=el('div',null,'duel'),clock=el('strong'),lives=el('div',null,'wcLives'),chain=el('div',null,'wcChain'),log=el('div',null,'mafiaLog');
+    const form=el('form',null,'row'),input=el('input');input.maxLength=20;input.dataset.keep='words';input.autocomplete='off';input.value=wcDraft;input.oninput=()=>{wcDraft=input.value;};
+    const go=el('button','Play word','primary');go.type='submit';form.append(input,go);
+    form.onsubmit=async e=>{e.preventDefault();const w=input.value.trim();if(!w)return;try{state=await call('/'+me.id+'/move',{key:me.key,word:w});wcDraft='';draw();}catch(err){info.textContent=err.message;input.select();}};
+    const letter=el('div',null,'wcLetter');
+    wrap.append(el('p','Each word must start with the last letter of the word before. No repeats, 3+ letters. Run out of time and you lose a life.','hint'),letter,clock,lives,chain,form,log);
+    const stamp=Date.now();
+    RENDER.wordsLive=()=>{
+      const st=state,mine=st.turn===me.seat&&st.winner===null,secs=Math.max(0,Math.ceil((st.left-(Date.now()-stamp))/1000));
+      letter.textContent=st.winner===null?(st.letter||'?').toUpperCase():'';clock.textContent=st.winner!==null?'Chain length: '+st.count:(mine?'Your turn: ':st.players[st.turn]+' is thinking: ')+secs+'s';
+      lives.replaceChildren(...st.players.map((p,i)=>el('span',p+': '+(st.lives[i]?st.lives[i]+(st.lives[i]===1?' life':' lives'):'out'),(st.turn===i&&st.winner===null?'now':'')+(st.lives[i]?'':' out'))));
+      chain.replaceChildren(...st.words.map(w=>el('span',w.word)));log.replaceChildren(...st.log.map(t=>el('p',t)));
+      input.disabled=go.disabled=!mine;input.placeholder=mine?'A word starting with '+(st.letter||'').toUpperCase():'Wait for your turn';
+    };
+    RENDER.wordsLive();
+    clearInterval(RENDER.wordsTimer);RENDER.wordsTimer=setInterval(()=>{if(!wrap.isConnected){clearInterval(RENDER.wordsTimer);return;}const c=clock;if(state.game==='words'&&state.winner===null){const st=state,secs=Math.max(0,Math.ceil((st.left-(Date.now()-stamp))/1000));c.textContent=(st.turn===me.seat?'Your turn: ':st.players[st.turn]+' is thinking: ')+secs+'s';}},250);
+    if(s.turn===me.seat&&s.winner===null)setTimeout(()=>input.focus(),0);
+    return wrap;
+  };
+  // ---- Spy words ----
+  RENDER.spy=s=>{
+    const wrap=el('div',null,'duel'),T=['Red','Blue'];
+    const teams=el('div',null,'spyTeams');
+    for(const t of [0,1]){const d=el('div',null,'t'+t+(s.team===t&&s.phase!=='done'?' now':''));d.append(el('b',T[t]+' · '+s.remaining[t]+' left'),el('br'),...s.players.map((p,i)=>i%2===t?el('div',(i<2?'Spymaster: ':'')+p+(i===me.seat?' (you)':'')):'').filter(Boolean));teams.append(d);}
+    const myTurn=s.myTeam===s.team&&s.phase!=='done';
+    const head=el('p',s.phase==='done'?T[s.won]+' team wins!':s.phase==='clue'?T[s.team]+' spymaster is thinking of a clue…':T[s.team]+' clue: '+s.clue.word.toUpperCase()+' '+s.clue.n+(s.left!==null?' · '+s.left+' guess'+(s.left===1?'':'es')+' left':''));
+    const grid=el('div',null,'spyGrid');
+    s.cards.forEach((c,i)=>{const can=myTurn&&!s.master&&s.phase==='guess'&&!s.shown[i];const b=button(c.w,can?()=>void send({guess:i}):null,(c.k!==null?'k'+c.k:'')+(s.shown[i]?' shown':''));b.style.cursor=can?'pointer':'default';if(!can)b.setAttribute('aria-disabled','true');grid.append(b);});
+    wrap.append(el('p',s.master?'You are a spymaster: you see which words are whose. Give one-word clues that point to your team’s words, never the black trap word.':'Your spymaster gives a clue and a number. Pick the words you think it points to.','hint'),teams,head,grid);
+    if(myTurn&&s.master&&s.phase==='clue'){
+      const f=el('form',null,'row'),w=el('input'),n=el('select');w.maxLength=20;w.placeholder='One-word clue';w.dataset.keep='spy';w.autocomplete='off';for(let k=0;k<=9;k++)n.add(new Option(String(k),String(k),false,k===1));
+      const go=el('button','Give clue','primary');go.type='submit';f.append(w,n,go);f.onsubmit=e=>{e.preventDefault();void send({clue:w.value.trim(),n:Number(n.value)});};wrap.append(f);
+    }
+    if(myTurn&&!s.master&&s.phase==='guess')wrap.append(button('End our turn',()=>void send({pass:true})));
+    wrap.append(el('div',null,'mafiaLog'));wrap.lastChild.append(...s.log.map(t=>el('p',t)));
+    return wrap;
+  };
+  // ---- Liar's dice ----
+  RENDER.liars=s=>{
+    const wrap=el('div',null,'duel'),mine=s.turn===me.seat&&s.winner===null;
+    const die=(v,cls='')=>el('span',String(v),'ldDie'+(v===1?' wild':'')+cls);
+    const people=el('div',null,'ldPeople');people.append(...s.players.map((p,i)=>el('span',p+(i===me.seat?' (you)':'')+': '+s.counts[i]+(s.counts[i]===1?' die':' dice'),(s.turn===i?'now':'')+(s.counts[i]?'':' out'))));
+    wrap.append(el('p','Everyone hides their dice. Bid how many of a face there are on the whole table (ones are wild), or call liar on the last bid. Lose the call and you lose a die.','hint'),people);
+    if(s.reveal){const r=s.reveal,box=el('div',null,'mafiaLog');box.append(el('p',s.players[r.caller]+' called liar on '+s.players[r.bid.seat]+'’s bid of '+r.bid.qty+' × '+r.bid.face+'. There were '+r.count+'. '+s.players[r.loser]+(r.out?' is out!':' loses a die.')));
+      const all=el('div',null,'ldDice');r.dice.forEach((d,i)=>{if(!d.length)return;all.append(el('b',s.players[i]+':'));for(const v of d)all.append(die(v,v===r.bid.face||v===1?' hit':''));});box.append(all);wrap.append(box);}
+    wrap.append(el('h3','Your dice'));const md=el('div',null,'ldDice');for(const v of s.mine)md.append(die(v));wrap.append(md);
+    wrap.append(el('p',s.bid?'Current bid: '+s.players[s.bid.seat]+' says '+s.bid.qty+' × '+s.bid.face+' (of '+s.total+' dice)':'No bid yet this round ('+s.total+' dice on the table).'));
+    if(mine){
+      const f=el('form',null,'row'),q=el('input'),face=el('select');q.type='number';q.min='1';q.max=String(s.total);q.value=String(s.bid?s.bid.qty+(s.bid.face===6?1:0):1);q.style.width='5em';q.dataset.keep='ldq';
+      for(let k=2;k<=6;k++)face.add(new Option('× '+k,String(k),false,k===(s.bid?(s.bid.face===6?2:s.bid.face+1):2)));
+      const go=el('button','Bid','primary');go.type='submit';f.append(q,face,go);f.onsubmit=e=>{e.preventDefault();void send({qty:Number(q.value),face:Number(face.value)});};
+      wrap.append(f);if(s.bid)wrap.append(button('Liar!',()=>void send({liar:true})));
+    }
+    return wrap;
+  };
+  // ---- Shared aiming for golf and pool: drag back from the ball like a slingshot ----
+  function aimCanvas(cv,scale,getBall,onShot,maxPull,onTap){
+    let drag=null;const pos=e=>{const r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*cv.width/scale,y:(e.clientY-r.top)/r.height*cv.height/scale};};
+    cv.onpointerdown=e=>{if(!getBall())return;drag={start:pos(e),now:pos(e)};cv.setPointerCapture(e.pointerId);};
+    cv.onpointermove=e=>{if(!drag)return;drag.now=pos(e);cv.dispatchEvent(new CustomEvent('aim',{detail:aim()}));};
+    const aim=()=>{const b=getBall(),dx=b.x-drag.now.x,dy=b.y-drag.now.y,dist=Math.hypot(dx,dy);return {angle:Math.atan2(dy,dx),power:Math.min(1,dist/maxPull),dist,ball:b};};
+    cv.onpointerup=e=>{if(!drag)return;const moved=Math.hypot(drag.now.x-drag.start.x,drag.now.y-drag.start.y),a=aim();drag=null;
+      if(moved<6&&onTap){onTap(pos(e));return;}if(a.dist<12){cv.dispatchEvent(new CustomEvent('aim',{detail:null}));return;}onShot(a.angle,a.power);};
+    cv.onpointercancel=()=>{drag=null;};
+  }
+  // ---- Mini golf ----
+  let golfShown=0;
+  RENDER.golf=s=>{
+    const wrap=el('div',null,'duel'),c=s.course,K=0.82,cv=el('canvas',null,'shotCanvas');cv.width=c.w*K;cv.height=c.h*K;const g=cv.getContext('2d');
+    const COL=['#f8fafc','#f472b6','#60a5fa','#facc15'];let aim=null;
+    function paint(override){
+      g.setTransform(K,0,0,K,0,0);g.fillStyle='#16a34a';g.fillRect(0,0,c.w,c.h);
+      g.fillStyle='#e9d5a1';for(const q of c.sand)g.fillRect(q[0],q[1],q[2]-q[0],q[3]-q[1]);
+      g.fillStyle='#7c4a1e';for(const q of c.walls)g.fillRect(q[0],q[1],q[2]-q[0],q[3]-q[1]);
+      g.fillStyle='#0b0f0c';g.beginPath();g.arc(c.cup[0],c.cup[1],s.cupR,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(c.cup[0],c.cup[1]);g.lineTo(c.cup[0],c.cup[1]-46);g.stroke();g.fillStyle='#ef4444';g.beginPath();g.moveTo(c.cup[0],c.cup[1]-46);g.lineTo(c.cup[0]+22,c.cup[1]-38);g.lineTo(c.cup[0],c.cup[1]-30);g.fill();
+      s.balls.forEach((b,i)=>{if(b.done&&!(override&&override.i===i))return;const p=override&&override.i===i?override:b;g.fillStyle=COL[i%4];g.strokeStyle='#000';g.lineWidth=1.5;g.beginPath();g.arc(p.x,p.y,s.ballR+(i===me.seat?1:0),0,7);g.fill();g.stroke();});
+      if(aim&&!override){const b=aim.ball,len=40+aim.power*160;g.strokeStyle='rgba(255,255,255,.9)';g.setLineDash([8,6]);g.lineWidth=3;g.beginPath();g.moveTo(b.x,b.y);g.lineTo(b.x+Math.cos(aim.angle)*len,b.y+Math.sin(aim.angle)*len);g.stroke();g.setLineDash([]);
+        g.fillStyle='rgba(0,0,0,.45)';g.fillRect(10,10,160,16);g.fillStyle=aim.power>.8?'#ef4444':'#fde047';g.fillRect(12,12,156*aim.power,12);}
+    }
+    const mine=s.turn===me.seat&&s.winner===null&&!s.balls[me.seat]?.done;
+    aimCanvas(cv,K,()=>mine?s.balls[me.seat]:null,(angle,power)=>{aim=null;void send({angle,power});},320);
+    cv.addEventListener('aim',e=>{aim=e.detail;paint();});
+    const card=el('table',null,'golfCard'),hr=el('tr');hr.append(el('th','Hole'),...s.pars.map((_,i)=>el('th',String(i+1))),el('th','Total'));const pr=el('tr');pr.append(el('td','Par'),...s.pars.map(p=>el('td',String(p))),el('td',String(s.pars.reduce((a,b)=>a+b,0))));card.append(hr,pr);
+    s.players.forEach((p,i)=>{const tr=el('tr');tr.append(el('td',p),...s.pars.map((_,h)=>el('td',s.cards[i][h]!=null?String(s.cards[i][h]):h===s.hole?'·':'')),el('td',String(s.cards[i].reduce((a,b)=>a+(b||0),0))));card.append(tr);});
+    wrap.append(el('p','Hole '+(s.hole+1)+' of '+s.holes+' · par '+c.par+'. '+(mine?'Your shot: drag back from your ball and let go.':s.winner===null?'Watch '+s.players[s.turn]+' putt.':'')+' Sand slows the ball.','hint'),cv,card);
+    const shot=s.shot;
+    if(shot&&shot.in&&shot.hole!==s.hole)wrap.insertBefore(el('p',s.players[shot.seat]+' holed out on hole '+(shot.hole+1)+'!'),cv);
+    if(shot&&shot.id!==golfShown&&shot.hole===s.hole){golfShown=shot.id;let k=0;const t=setInterval(()=>{if(!cv.isConnected||k>=shot.path.length){clearInterval(t);if(cv.isConnected)paint();return;}paint({i:shot.seat,x:shot.path[k][0],y:shot.path[k][1]});k+=2;},25);}
+    else{golfShown=shot?shot.id:golfShown;paint();}
+    return wrap;
+  };
+  // ---- 8-ball pool ----
+  let poolShown=0,placeAt=null;
+  const BALL_COL=['#ffffff','#facc15','#2563eb','#dc2626','#7c3aed','#f97316','#16a34a','#7f1d1d','#111111'];
+  RENDER.pool=s=>{
+    const wrap=el('div',null,'duel'),T=s.table,M=34,K=0.8,cv=el('canvas',null,'shotCanvas');cv.width=(T.w+M*2)*K;cv.height=(T.h+M*2)*K;const g=cv.getContext('2d');
+    const mine=s.turn===me.seat&&s.winner===null;if(!mine||!s.inHand)placeAt=null;
+    let balls=s.balls.map(b=>({...b}));let aim=null;
+    const cueOf=()=>{const c=balls.find(b=>b.n===0);return c&&placeAt?{...c,x:placeAt.x,y:placeAt.y}:c;};
+    function ball(n,x,y){const col=BALL_COL[n>8?n-8:n];g.beginPath();g.arc(x,y,T.r,0,7);g.fillStyle=n>8?'#fff':col;g.fill();
+      if(n>8){g.save();g.beginPath();g.arc(x,y,T.r,0,7);g.clip();g.fillStyle=col;g.fillRect(x-T.r,y-T.r*0.55,T.r*2,T.r*1.1);g.restore();}
+      g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=1;g.beginPath();g.arc(x,y,T.r,0,7);g.stroke();
+      if(n){g.fillStyle='#fff';g.beginPath();g.arc(x,y,T.r*0.48,0,7);g.fill();g.fillStyle='#111';g.font='bold 11px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(String(n),x,y+0.5);}}
+    function paint(frame,order){
+      g.setTransform(K,0,0,K,0,0);g.fillStyle='#5b3a1a';g.fillRect(0,0,T.w+M*2,T.h+M*2);g.translate(M,M);g.fillStyle='#0f7a3c';g.fillRect(0,0,T.w,T.h);
+      g.fillStyle='#050505';for(const [px,py] of T.pockets){g.beginPath();g.arc(px,py,T.pocket,0,7);g.fill();}
+      g.strokeStyle='rgba(255,255,255,.15)';g.beginPath();g.moveTo(250,0);g.lineTo(250,T.h);g.stroke();
+      if(frame)frame.forEach((p,i)=>{if(p)ball(order[i],p[0],p[1]);});
+      else{for(const b of balls)if(b.n!==0)ball(b.n,b.x,b.y);const c=cueOf();if(c)ball(0,c.x,c.y);}
+      if(aim&&!frame){const c=cueOf();g.strokeStyle='rgba(255,255,255,.85)';g.setLineDash([6,6]);g.lineWidth=2;g.beginPath();g.moveTo(c.x,c.y);g.lineTo(c.x+Math.cos(aim.angle)*700,c.y+Math.sin(aim.angle)*700);g.stroke();g.setLineDash([]);
+        g.strokeStyle='#d6b98c';g.lineWidth=7;const back=24+aim.power*90;g.beginPath();g.moveTo(c.x-Math.cos(aim.angle)*back,c.y-Math.sin(aim.angle)*back);g.lineTo(c.x-Math.cos(aim.angle)*(back+260),c.y-Math.sin(aim.angle)*(back+260));g.stroke();
+        g.setTransform(1,0,0,1,0,0);g.fillStyle='rgba(0,0,0,.5)';g.fillRect(8,8,130,14);g.fillStyle=aim.power>.8?'#ef4444':'#fde047';g.fillRect(10,10,126*aim.power,10);}
+      g.setTransform(1,0,0,1,0,0);
+    }
+    aimCanvas(cv,K,()=>{if(!mine)return null;const c=cueOf();return c?{x:c.x+M,y:c.y+M}:null;},(angle,power)=>{aim=null;void send({angle,power,...(s.inHand&&placeAt?{place:placeAt}:{})});},240,
+      s.inHand&&mine?p=>{const x=p.x-M,y=p.y-M;if(x<T.r||y<T.r||x>T.w-T.r||y>T.h-T.r)return;if(balls.some(b=>b.n!==0&&Math.hypot(b.x-x,b.y-y)<T.r*2)){info.textContent='Put the cue ball somewhere free.';return;}placeAt={x:Math.round(x),y:Math.round(y)};paint();}:null);
+    cv.addEventListener('aim',e=>{aim=e.detail;paint();});
+    const grp=k=>s.groups[k]===null?'open table':s.groups[k]===0?'solids (1–7)':'stripes (9–15)';
+    wrap.append(el('p',s.note||'','hint'),el('p',s.players.map((p,i)=>p+': '+grp(i)).join(' · ')),cv,
+      el('p',mine?(s.inHand?'Ball in hand: tap the table to place the cue ball, then drag back from it to shoot.':'Your shot: drag back from the cue ball and let go. Further back hits harder.'):s.winner===null?s.players[s.turn]+' is shooting.':'','hint'));
+    const shot=s.shot;
+    if(shot&&shot.id!==poolShown){poolShown=shot.id;let k=0;const t=setInterval(()=>{if(!cv.isConnected||k>=shot.frames.length){clearInterval(t);if(cv.isConnected)paint();return;}paint(shot.frames[k],shot.order);k++;},50);}
+    else paint();
+    return wrap;
+  };
   // Live updates that must not rebuild the screen (the typing box keeps focus).
-  function live(){if(state.game==='typing'&&RENDER.typingLive)RENDER.typingLive();else if(state.game==='draw'&&RENDER.drawLive)RENDER.drawLive();else if(state.game==='mafia'&&RENDER.mafiaLive)RENDER.mafiaLive();}
+  function live(){if(state.game==='words'&&RENDER.wordsLive){RENDER.wordsLive();return;}if(state.game==='typing'&&RENDER.typingLive)RENDER.typingLive();else if(state.game==='draw'&&RENDER.drawLive)RENDER.drawLive();else if(state.game==='mafia'&&RENDER.mafiaLive)RENDER.mafiaLive();}
   function pickColor(i){
     info.replaceChildren('Pick a colour: ');
     for(const [c,n] of [['r','Red'],['y','Yellow'],['g','Green'],['b','Blue']])info.append(button(n,()=>void send({card:i,color:c}),'card '+c));
