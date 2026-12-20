@@ -9240,7 +9240,7 @@ html body .toast{background:var(--s3)!important;border:1px solid var(--line2)!im
 <option value="wss://fern.best/wisp/">Fern — community listed (unverified)</option>
 <option value="wss://eu-central.wisp.q13x.com/">Q13X EU — community listed (unverified)</option>
 <option value="local">Local Wisp server</option>
-<option value="custom">Custom Wisp server</option></select><label for="customWisp">Custom Wisp WebSocket URL (wss://...)</label><input id="customWisp" placeholder="wss://your-server.example/wisp/" type="url" /><div class="launch-actions"><button class="btn primary" id="applyWisp">Apply proxy server</button><button class="btn" id="testWisp">Test with a real page</button></div><p id="proxyModeNote" class="muted" style="margin-top:12px">The selected transport connects through the Wisp server when you open a web page in Goop.</p><div class="muted" id="wispStatus" role="status">Test with a real page loads example.com through the selected server.</div><label class="checkrow"><input checked="" id="preferProxy" type="checkbox" /> Use the Goop browser for web pages</label></div><div class="settinggroup"><h3>Service status</h3><p class="muted">What visitors saw recently. Checking does not wake any service.</p><div id="goopStatus" role="status">Loading…</div><button class="btn" id="goopStatusRefresh" type="button">Refresh</button></div><div class="settinggroup"><h3>Game sources</h3><label for="gameHost">Game files hosting base URL</label><input id="gameHost" placeholder="https://your-game-host.example/" type="url" /><p class="muted">Optional custom host for your game files. By default, Goop loads community game files from public mirrors; availability varies by game.</p></div><div class="settinggroup"><h3>Media backends</h3><p class="muted">These projects must be hosted as running services. Enter your deployed HTTPS server URLs below.</p><label for="moviesBase">Movies API URL</label><input id="moviesBase" placeholder="https://movies.your-domain.example/" /><label for="musicBase">Music API URL</label><input id="musicBase" placeholder="https://music.your-domain.example/" /><label for="mangaBase">Manga API URL</label><input id="mangaBase" placeholder="https://manga.your-domain.example/" /><input id="bloxBase" type="hidden" /> <label for="mangaSource">Manga source</label><select id="mangaSource"><option value="mangadex">MangaDex</option><option value="pill">MangaPill</option></select></div><div class="settinggroup"><h3>Your data</h3><button class="btn" id="exportSettings">Export settings &amp; bookmarks</button> <label>Import bookmarks from a Goop backup<input id="importBookmarks" type="file" accept=".json,application/json" /></label><button class="btn" id="clearData">Reset Goop settings</button><p class="muted">Settings and bookmarks are stored in this browser using localStorage.</p><p id="importStatus" role="status"></p></div><details class="settinggroup"><summary>Chat connection</summary><p>Use this origin in the chat backend’s allowed origins when setting up this Goop site.</p><label for="appsOrigin">Goop content origin</label><input class="field" id="appsOrigin" readonly="" /></details></section>
+<option value="custom">Custom Wisp server</option></select><label for="customWisp">Custom Wisp WebSocket URL (wss://...)</label><input id="customWisp" placeholder="wss://your-server.example/wisp/" type="url" /><div class="launch-actions"><button class="btn primary" id="applyWisp">Apply proxy server</button><button class="btn" id="testWisp">Test with a real page</button></div><p id="proxyModeNote" class="muted" style="margin-top:12px">The selected transport connects through the Wisp server when you open a web page in Goop.</p><div class="muted" id="wispStatus" role="status">Test with a real page loads example.com through the selected server.</div><label class="checkrow"><input checked="" id="preferProxy" type="checkbox" /> Use the Goop browser for web pages</label></div><div class="settinggroup"><h3>Service status</h3><p class="muted">What visitors saw recently. Checking does not wake any service.</p><div id="goopStatus" role="status">Loading…</div><button class="btn" id="goopStatusRefresh" type="button">Refresh</button> <button class="btn" id="goopUptimeOpen" type="button">Last 30 days</button></div><div class="settinggroup"><h3>Game sources</h3><label for="gameHost">Game files hosting base URL</label><input id="gameHost" placeholder="https://your-game-host.example/" type="url" /><p class="muted">Optional custom host for your game files. By default, Goop loads community game files from public mirrors; availability varies by game.</p></div><div class="settinggroup"><h3>Media backends</h3><p class="muted">These projects must be hosted as running services. Enter your deployed HTTPS server URLs below.</p><label for="moviesBase">Movies API URL</label><input id="moviesBase" placeholder="https://movies.your-domain.example/" /><label for="musicBase">Music API URL</label><input id="musicBase" placeholder="https://music.your-domain.example/" /><label for="mangaBase">Manga API URL</label><input id="mangaBase" placeholder="https://manga.your-domain.example/" /><input id="bloxBase" type="hidden" /> <label for="mangaSource">Manga source</label><select id="mangaSource"><option value="mangadex">MangaDex</option><option value="pill">MangaPill</option></select></div><div class="settinggroup"><h3>Your data</h3><button class="btn" id="exportSettings">Export settings &amp; bookmarks</button> <label>Import bookmarks from a Goop backup<input id="importBookmarks" type="file" accept=".json,application/json" /></label><button class="btn" id="clearData">Reset Goop settings</button><p class="muted">Settings and bookmarks are stored in this browser using localStorage.</p><p id="importStatus" role="status"></p></div><details class="settinggroup"><summary>Chat connection</summary><p>Use this origin in the chat backend’s allowed origins when setting up this Goop site.</p><label for="appsOrigin">Goop content origin</label><input class="field" id="appsOrigin" readonly="" /></details></section>
 <div class="toast hidden" id="toast" role="status"></div></div>
 
 
@@ -11504,7 +11504,7 @@ for(const k of fields)$(k).addEventListener('change',updateSettings);
 $('exportSettings').onclick=()=>{let blob=new Blob([JSON.stringify({settings,bookmarks},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='goop-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('clearData').onclick=()=>{if(!confirm('Reset all Goop settings and bookmarks?'))return;settings={...defaults};bookmarks=[];gameCache={};save();syncSettings();renderBookmarks();toast('Goop data reset')};
 
-const standaloneGames=[{"name": "2048"}, {"name": "Snake"}, {"name": "Tic Tac Toe"}, {"name": "Goop Flap"}, {"name": "Minesweeper"}, {"name": "Goop Word"}, {"name": "Sudoku"}, {"name": "Play a friend"}, {"name": "Online chess"}, {"name": "Online checkers"}, {"name": "Battleship"}, {"name": "Goop Cards"}, {"name": "Trivia night"}, {"name": "Typing race"}, {"name": "Mancala"}, {"name": "Dots and Boxes"}, {"name": "Draw and guess"}, {"name": "Mafia"}, {"name": "Reversi"}, {"name": "Word chain"}, {"name": "Spy words"}, {"name": "Liar’s dice"}, {"name": "Mini golf"}, {"name": "8-ball pool"}, {"name": "Host a quiz"}, {"name": "Snow Rider 3D"}, {"name": "Block Stacker"}, {"name": "Brick Breaker"}, {"name": "Nonograms"}, {"name": "Tile Match"}, {"name": "Pinball"}, {"name": "Goop Daily"}, {"name": "Goop Survivors"}, {"name": "Goop Beats"}, {"name": "Word Search"}, {"name": "Mini Crossword"}, {"name": "Couch Duel"}, {"name": "Sudoku Plus"}, {"name": "Typing Test"}, {"name": "Reflex Trainer"}, {"name": "Memory Match"}, {"name": "Lyric Quiz"}, {"name": "Guess the Game"}, {"name": "Chess Puzzle"}];
+const standaloneGames=[{"name": "2048"}, {"name": "Snake"}, {"name": "Tic Tac Toe"}, {"name": "Goop Flap"}, {"name": "Minesweeper"}, {"name": "Goop Word"}, {"name": "Sudoku"}, {"name": "Play a friend"}, {"name": "Online chess"}, {"name": "Online checkers"}, {"name": "Battleship"}, {"name": "Goop Cards"}, {"name": "Trivia night"}, {"name": "Typing race"}, {"name": "Mancala"}, {"name": "Dots and Boxes"}, {"name": "Draw and guess"}, {"name": "Mafia"}, {"name": "Reversi"}, {"name": "Word chain"}, {"name": "Spy words"}, {"name": "Liar’s dice"}, {"name": "Mini golf"}, {"name": "8-ball pool"}, {"name": "Host a quiz"}, {"name": "Maths duel"}, {"name": "Online Hangman"}, {"name": "Snow Rider 3D"}, {"name": "Block Stacker"}, {"name": "Brick Breaker"}, {"name": "Nonograms"}, {"name": "Tile Match"}, {"name": "Pinball"}, {"name": "Goop Daily"}, {"name": "Goop Survivors"}, {"name": "Goop Beats"}, {"name": "Word Search"}, {"name": "Mini Crossword"}, {"name": "Couch Duel"}, {"name": "Sudoku Plus"}, {"name": "Typing Test"}, {"name": "Reflex Trainer"}, {"name": "Memory Match"}, {"name": "Lyric Quiz"}, {"name": "Guess the Game"}, {"name": "Chess Puzzle"}];
 sources.offline={label:'Built-in games',owner:'',file:''};
 const originalShowGames=showGames;
 showGames=async function(q=''){
@@ -11519,7 +11519,7 @@ showGames=async function(q=''){
  if(!n.childElementCount)notice('No matching built-in games.');
 };
 
-const builtin={'2048':'game-2048',Snake:'game-snake','Tic Tac Toe':'game-tic-tac-toe','Goop Flap':'game-flap',Minesweeper:'game-mines','Goop Word':'game-word',Sudoku:'game-sudoku','Play a friend':'game-duel','Online chess':'game-duel','Online checkers':'game-duel',Battleship:'game-duel','Goop Cards':'game-duel','Trivia night':'game-duel','Typing race':'game-duel','Mancala':'game-duel','Dots and Boxes':'game-duel','Draw and guess':'game-duel','Mafia':'game-duel','Reversi':'game-duel','Word chain':'game-duel','Spy words':'game-duel','Liar’s dice':'game-duel','Mini golf':'game-duel','8-ball pool':'game-duel','Host a quiz':'game-duel','Snow Rider 3D':'game-snowrider','Block Stacker':'game-stack','Brick Breaker':'game-bricks',Nonograms:'game-nono','Tile Match':'game-tiles',Pinball:'game-pinball','Goop Daily':'game-daily','Goop Survivors':'game-survive','Goop Beats':'game-beats','Word Search':'game-wsearch','Mini Crossword':'game-cross','Couch Duel':'game-couch','Sudoku Plus':'game-sudoku2','Typing Test':'game-typing','Reflex Trainer':'game-reflex','Memory Match':'game-memory','Lyric Quiz':'game-lyrics','Guess the Game':'game-guess','Chess Puzzle':'game-chesspz'};
+const builtin={'2048':'game-2048',Snake:'game-snake','Tic Tac Toe':'game-tic-tac-toe','Goop Flap':'game-flap',Minesweeper:'game-mines','Goop Word':'game-word',Sudoku:'game-sudoku','Play a friend':'game-duel','Online chess':'game-duel','Online checkers':'game-duel',Battleship:'game-duel','Goop Cards':'game-duel','Trivia night':'game-duel','Typing race':'game-duel','Mancala':'game-duel','Dots and Boxes':'game-duel','Draw and guess':'game-duel','Mafia':'game-duel','Reversi':'game-duel','Word chain':'game-duel','Spy words':'game-duel','Liar’s dice':'game-duel','Mini golf':'game-duel','8-ball pool':'game-duel','Host a quiz':'game-duel','Maths duel':'game-duel','Online Hangman':'game-duel','Snow Rider 3D':'game-snowrider','Block Stacker':'game-stack','Brick Breaker':'game-bricks',Nonograms:'game-nono','Tile Match':'game-tiles',Pinball:'game-pinball','Goop Daily':'game-daily','Goop Survivors':'game-survive','Goop Beats':'game-beats','Word Search':'game-wsearch','Mini Crossword':'game-cross','Couch Duel':'game-couch','Sudoku Plus':'game-sudoku2','Typing Test':'game-typing','Reflex Trainer':'game-reflex','Memory Match':'game-memory','Lyric Quiz':'game-lyrics','Guess the Game':'game-guess','Chess Puzzle':'game-chesspz'};
 const openBuiltin=name=>{window.goopDuelPick=window.goopDuelTiles?.[name]||'';goopNavigate(builtin[name]);if(window.goopDuelPick)window.dispatchEvent(new Event('goop-duel-pick'));};
 const multiplayer=[{name:'skribbl.io',url:'https://skribbl.io/'},{name:'Gartic Phone',url:'https://garticphone.com/'}];
 sources.multiplayer={label:'Multiplayer'};
@@ -11899,6 +11899,7 @@ async function drawStatus(){
   }catch(e){box.textContent='The gateway did not answer ('+e.message+'). It may be starting up.';}
 }
 $('goopStatusRefresh')?.addEventListener('click',()=>void drawStatus());
+$('goopUptimeOpen')?.addEventListener('click',()=>void window.goopUptime?.());
 /* ================= Extras: home rows, tools, achievements, settings ================= */
 const GAME_TYPES={
   all:{label:'All types',test:/./},
@@ -12369,7 +12370,7 @@ async function checkMangaAlerts(){
 }
 setTimeout(()=>void checkMangaAlerts(),6000);
 // ---- What's new: a small card after Goop updates ----
-const WHATS_NEW={version:'2026-12-15',items:['Goop hit 100 members! Founding 100 badge and frame for the first 100 accounts, a thank-you gift and double coins this weekend','Invite friends from Community: you both get 150 coins when they stick around','Community goal on Home: everyone plays toward a shared reward each week','Goop Plaza: walk around and hang out with everyone, with doors to games, the radio and more','Live game show with buzzers and coin prizes, hosted by staff','Level maker: build platformer levels, share them and play everyone’s','Goop Studio: pixel art (use it as your profile picture or club emoji) and a beat maker','Club wars every week, free 4-week seasons with rewards, and big tournaments posted to Discord','Link your Discord account to get your Goop roles there, and vote on suggestions','Chat stickers, welcome messages with a Say hi button, member numbers and anniversary badges','Coin history, a daily shop sale, gifting shop items, and a login calendar','Random game now picks games you have not played, game tags, "New" badges, and an Up next list for music','Saved messages and your watchlist follow your account, quiet hours and a high contrast option in Settings','Achievements: earn coins and badges for milestones like play streaks, levels, friends and tournament wins','High-score boards for each game, with a separate board for you and your friends','Game collections: build a playlist of games and share it with a code','Weekly coin raffle: buy tickets for a chance at the pot','Coin bounties: staff post tasks that pay coins','Marketplace: buy and sell shop items with other members','Kudos: thank a helpful chat message to raise someone\u2019s karma, shown on their profile','Member spotlight and the weekly raffle winner now show on Home','Score duels: challenge a member to beat your best score on a game','A daily ghost: beat the staff target score on one game each day for bonus coins','Mystery crates: open one for a random cosmetic, with coins back on duplicates','Pin a badge to feature it at the top of your profile','Secret Santa: get matched with a member and send an anonymous gift','A compliment wall: send a kind note that shows on someone’s profile after staff check it','Set your birthday for coins and a shoutout on the day','Tonight’s movie: nominate and vote, and the top pick shows on Home','Staff can run giveaways to random active members','Coin jobs: small daily tasks that pay coins, with a bonus for finishing all three','Trade-up: swap three cosmetics you own for a new one','Starboard: the most-reacted chat messages of the week','A shared watchlist the whole server can add to and tick off together','Member of the week, picked from who chatted and played the most, with a coin reward','Goop Wrapped: see your year on Goop','Press Ctrl+K (or /) anywhere to jump to any section or search']};
+const WHATS_NEW={version:'2026-12-20',items:['Ten new built-in games: Goop Daily, Goop Survivors, Goop Beats, Word Search, Mini Crossword, Couch Duel (two players, one keyboard), Sudoku Plus, Typing Test, Reflex Trainer and Memory Match','Guess the Game, a daily Chess Puzzle and a Lyric Quiz','Online Maths duel and Hangman in Play a friend','A weekly crossword everyone solves together, and Bingo nights hosted by staff','Chat threads open in a side panel, statuses can clear themselves, and a soundboard in voice rooms','Make stickers in Goop Studio and share sticker packs; animated profile backgrounds in the shop','Welcome squad: greet new members for coins; see which staff are on duty','A notification bell for everything new','Space (NASA picture of the day), kid-safe news, free ebooks, trailers, TV episode alerts and manga reading lists','School: grades and GPA, essay helper, spelling bee, shapes and fractions, Spanish word of the day, habits, countdowns, homework to your calendar','Focus lock, world clock, QR codes, read aloud and colour vision modes','Goop in French and Portuguese, more Ctrl+K actions, and an automatic light theme','Retro game save codes, typing history, bundle badges and weekly play hours','A public uptime page: Ctrl+K and type uptime, or Settings, Service status']};
 function whatsNew(){
   let seen='';try{seen=localStorage.getItem('goop-whats-new')||'';localStorage.setItem('goop-whats-new',WHATS_NEW.version);}catch{return;}
   if(seen===WHATS_NEW.version)return;
@@ -14681,10 +14682,120 @@ async function errorsTab(host){const r=await p6('site-errors');host.replaceChild
     det.append(sum,pre,btn('Clear this one',async()=>{await p6('site-errors-clear',{hash:x.hash});await errorsTab(host);}));d.append(det);host.append(d);}}
 window.goopOwnerTools=async function(tab='stats'){const body=openDialog('Owner tools');if(!needAccount(body))return;
   const tabs=mk('div',null,'p6Tabs'),host=mk('div');body.append(tabs,host);
-  const all=[['stats','Live stats',statsTab],['broken','What’s broken',brokenTab],['switches','Switches and notice',switchesTab],['errors','Error reports',errorsTab]];
+  const all=[['stats','Live stats',statsTab],['broken','What’s broken',brokenTab],['switches','Switches and notice',switchesTab],['errors','Error reports',errorsTab],...(window.goopOwnerTabs||[])];
   const show=id=>{for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.tab===id));host.replaceChildren(mk('p','Loading…','muted'));
-    const t=all.find(x=>x[0]===id);void t[2](host).catch(e=>host.replaceChildren(mk('p',e.status===403?'Only Goop staff can see this.':'Could not load: '+e.message,'muted')));};
+    const t=all.find(x=>x[0]===id);void t[2](host).catch(e=>host.replaceChildren(mk('p',e.status===403?(e.message||'Only Goop staff can see this.'):'Could not load: '+e.message,'muted')));};
   for(const [id,label] of all){const b=btn(label,()=>show(id));b.dataset.tab=id;tabs.append(b);}show(tab);};
+
+// ---------- Part 9: scheduled changes, coin and member charts, 30-day uptime ----------
+const g9css=document.createElement('style');
+g9css.textContent=':root{--g9-s1:#338ced;--g9-s2:#e76624;--g9-good:#0aac23;--g9-warn:#fbb315;--g9-bad:#dc3c3d;--g9-nodata:rgba(127,127,127,.25)}.g9Viz{position:relative}'
+ +'.g9Viz svg{display:block;width:100%;overflow:visible}.g9Viz text{fill:var(--muted,#9c9c9c);font:11px system-ui,-apple-system,"Segoe UI",sans-serif}.g9Viz .tick{font-variant-numeric:tabular-nums}.g9Viz .grid{stroke:var(--line,#303030);stroke-width:1}.g9Viz .base{stroke:var(--muted,#474747);opacity:.6}'
+ +'.g9Viz .lab{fill:var(--text,#efefef);font-weight:600}.g9Tip{position:absolute;pointer-events:none;z-index:2;background:var(--panel,#191919);border:1px solid var(--line,#303030);border-radius:8px;padding:6px 9px;font-size:.85rem;box-shadow:0 4px 14px rgba(0,0,0,.35);white-space:nowrap}'
+ +'.g9Tip b{display:block;font-size:1rem}.g9Tip .k{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}.g9Legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.88rem;color:var(--muted)}.g9Legend span::before{content:"";display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--c)}'
+ +'.g9Tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.g9Tile{border:1px solid var(--line,#303030);border-radius:10px;padding:10px 12px}.g9Tile small{display:block;color:var(--muted)}.g9Tile b{display:block;font-size:1.8rem;line-height:1.15}'
+ +'.g9Table{width:100%;border-collapse:collapse;font-size:.85rem;font-variant-numeric:tabular-nums}.g9Table td,.g9Table th{padding:3px 6px;border-bottom:1px solid var(--line,#303030);text-align:right}.g9Table td:first-child,.g9Table th:first-child{text-align:left}'
+ +'.g9Up{display:grid;gap:12px}.g9UpRow{display:grid;gap:4px}.g9UpHead{display:flex;justify-content:space-between;gap:8px;font-weight:600}.g9Cells{display:grid;grid-template-columns:repeat(30,1fr);gap:2px}.g9Cells i{height:26px;border-radius:3px;background:var(--g9-nodata)}'
+ +'.g9Cells i.good{background:var(--g9-good)}.g9Cells i.warn{background:var(--g9-warn)}.g9Cells i.bad{background:var(--g9-bad)}.g9Cells i:hover,.g9Cells i:focus{outline:2px solid var(--text,#fff);outline-offset:1px}.g9UpKey{display:flex;gap:6px 12px;flex-wrap:wrap;font-size:.85rem;color:var(--muted);margin-bottom:8px}.g9UpKey span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--c)}'
+ +'.g9BRow{display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;gap:8px;align-items:center;font-size:.9rem}.g9BTrack{height:10px;border-radius:5px;background:rgba(127,127,127,.2);overflow:hidden}.g9BTrack span{display:block;height:100%;border-radius:0 4px 4px 0}.g9Bars{display:grid;gap:6px}.g9UpEnds{display:flex;justify-content:space-between;font-size:.85rem;color:var(--muted)}'
+ +'.g9Sched{display:grid;gap:6px}.g9SchedRow{display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line,#303030);padding:6px 0}.g9SchedRow small{color:var(--muted)}';
+document.head.append(g9css);
+const svgNS='http://www.w3.org/2000/svg',sv=(t,a={})=>{const n=document.createElementNS(svgNS,t);for(const [k,v] of Object.entries(a))n.setAttribute(k,v);return n;};
+const dayLabel=d=>new Date(d*86400000).toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'});
+const num=n=>Number(n||0).toLocaleString();
+const niceMax=v=>{if(v<=4)return 4;const p=10**Math.floor(Math.log10(v)),m=v/p;return (m<=1?1:m<=2?2:m<=5?5:10)*p;};
+const tableView=(cols,rows)=>{const det=document.createElement('details');const s=document.createElement('summary');s.textContent='Show as a table';const t=mk('table',null,'g9Table');const h=mk('tr');for(const c of cols)h.append(mk('th',c));t.append(h);
+  for(const r of rows){const tr=mk('tr');for(const c of r)tr.append(mk('td',String(c)));t.append(tr);}det.append(s,t);return det;};
+// One chart for days along the bottom: lines (with a crosshair) or bars, one axis, a tooltip and a table.
+function dayChart(host,days,series,{type='line',height=200,label}={}){
+  const wrap=mk('div',null,'g9Viz');host.append(wrap);
+  const W=Math.max(280,Math.floor(wrap.clientWidth||host.clientWidth||600)),H=height,L=44,R=type==='line'&&series.length>1?70:12,T=10,B=24,pw=W-L-R,ph=H-T-B;
+  const max=niceMax(Math.max(1,...days.flatMap(d=>series.map(s=>d[s.key]||0))));
+  const x=i=>L+(days.length<2?pw/2:i*pw/(days.length-1)),y=v=>T+ph-(v/max)*ph;
+  const svg=sv('svg',{viewBox:'0 0 '+W+' '+H,width:W,height:H,role:'img','aria-label':label||''});
+  for(const v of [0,max/2,max]){if(v)svg.append(sv('line',{x1:L,x2:L+pw,y1:y(v),y2:y(v),class:'grid'}));const t=sv('text',{x:L-6,y:y(v)+4,'text-anchor':'end',class:'tick'});t.textContent=num(v);svg.append(t);}
+  for(const i of [0,Math.floor((days.length-1)/2),days.length-1]){const t=sv('text',{x:type==='bar'?L+(i+.5)*pw/days.length:x(i),y:H-6,'text-anchor':i===0?'start':i===days.length-1?'end':'middle'});t.textContent=dayLabel(days[i].day);svg.append(t);}
+  const tip=mk('div',null,'g9Tip');tip.hidden=true;
+  const show=(i,px)=>{const d=days[i];tip.replaceChildren(mk('div',dayLabel(d.day)));for(const s of series){const row=mk('div');const k=mk('span',null,'k');k.style.background=s.color;const b=mk('b');b.append(k,num(d[s.key]));row.append(b);if(series.length>1||s.label)row.append(mk('small',s.label));tip.append(row);}
+    tip.hidden=false;const left=Math.min(Math.max(0,px+12),W-tip.offsetWidth-4);tip.style.left=left+'px';tip.style.top='4px';};
+  if(type==='bar'){
+    const bw=pw/days.length,s=series[0];
+    days.forEach((d,i)=>{const v=d[s.key]||0,h=v?Math.max(2,(v/max)*ph):0,w=Math.max(2,bw-2),bx=L+i*bw+1,by=T+ph-h,r=Math.min(4,w/2,h);
+      const g=sv('g',{tabindex:'0'});const hit=sv('rect',{x:L+i*bw,y:T,width:bw,height:ph,fill:'transparent'});g.append(hit);
+      if(h)g.append(sv('path',{d:'M'+bx+','+(T+ph)+'V'+(by+r)+'Q'+bx+','+by+' '+(bx+r)+','+by+'H'+(bx+w-r)+'Q'+(bx+w)+','+by+' '+(bx+w)+','+(by+r)+'V'+(T+ph)+'Z',fill:s.color}));
+      g.addEventListener('pointerenter',()=>show(i,bx));g.addEventListener('focus',()=>show(i,bx));g.addEventListener('pointerleave',()=>{tip.hidden=true;});g.addEventListener('blur',()=>{tip.hidden=true;});svg.append(g);});
+  }else{
+    for(const s of series){svg.append(sv('polyline',{points:days.map((d,i)=>x(i).toFixed(1)+','+y(d[s.key]||0).toFixed(1)).join(' '),fill:'none',stroke:s.color,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'}));}
+    // Names at the line ends when there is more than one line, nudged apart if they would overlap.
+    if(series.length>1){const ends=series.map(s=>({s,y:y(days.at(-1)[s.key]||0)})).sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<14)ends[i].y=ends[i-1].y+14;
+      for(const e of ends){const t=sv('text',{x:L+pw+6,y:e.y+4,class:'lab'});t.textContent=e.s.label;svg.append(t);}}
+    const cross=sv('line',{y1:T,y2:T+ph,class:'grid',visibility:'hidden'}),dots=series.map(s=>sv('circle',{r:4,fill:s.color,stroke:'var(--panel,#191919)','stroke-width':2,visibility:'hidden'}));svg.append(cross,...dots);
+    const hit=sv('rect',{x:L,y:T,width:pw,height:ph,fill:'transparent',tabindex:'0'});svg.append(hit);let cur=days.length-1;
+    const at=i=>{cur=i;cross.setAttribute('x1',x(i));cross.setAttribute('x2',x(i));cross.setAttribute('visibility','visible');dots.forEach((c,k)=>{c.setAttribute('cx',x(i));c.setAttribute('cy',y(days[i][series[k].key]||0));c.setAttribute('visibility','visible');});show(i,x(i));};
+    hit.addEventListener('pointermove',e=>{const r=svg.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width;at(Math.max(0,Math.min(days.length-1,Math.round((px-L)/pw*(days.length-1)))));});
+    hit.addEventListener('pointerleave',()=>{tip.hidden=true;cross.setAttribute('visibility','hidden');dots.forEach(c=>c.setAttribute('visibility','hidden'));});
+    hit.addEventListener('focus',()=>at(cur));hit.addEventListener('blur',()=>hit.dispatchEvent(new Event('pointerleave')));
+    hit.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();at(Math.max(0,cur-1));}if(e.key==='ArrowRight'){e.preventDefault();at(Math.min(days.length-1,cur+1));}});
+  }
+  wrap.append(svg,tip);
+  if(series.length>1){const lg=mk('div',null,'g9Legend');for(const s of series){const sp=mk('span',s.label);sp.style.setProperty('--c',s.color);lg.append(sp);}wrap.prepend(lg);}
+  host.append(tableView(['Day',...series.map(s=>s.label)],days.slice().reverse().map(d=>[dayLabel(d.day),...series.map(s=>num(d[s.key]))])));
+}
+const tile=(label,value)=>{const t=mk('div',null,'g9Tile');t.append(mk('small',label),mk('b',value));return t;};
+async function chartsTab(host){const r=await p6('owner-charts');host.replaceChildren();
+  const c=r.coins,m=r.members,earned=c.days.reduce((n,d)=>n+d.earned,0),spent=c.days.reduce((n,d)=>n+d.spent,0),joined=m.days.reduce((n,d)=>n+d.joined,0);
+  const p1=mk('div',null,'gxPanel'),p2=mk('div',null,'gxPanel');host.append(p1,p2);
+  p1.append(mk('h4','Coins, last 30 days'));const t1=mk('div',null,'g9Tiles');t1.append(tile('Coins in everyone’s wallets',num(c.wallets)),tile('Earned',num(earned)),tile('Spent',num(spent)));p1.append(t1);
+  dayChart(p1,c.days,[{key:'earned',label:'Earned',color:'var(--g9-s1)'},{key:'spent',label:'Spent',color:'var(--g9-s2)'}],{label:'Coins earned and spent per day, last 30 days'});
+  if(c.reasons.length){p1.append(mk('h4','Where coins came from and went'));const ul=mk('div',null,'g9Bars');const top=Math.max(1,...c.reasons.map(x=>Math.abs(x.coins)));
+    for(const x of c.reasons){const row=mk('div',null,'g9BRow'),track=mk('div',null,'g9BTrack'),fill=mk('span');fill.style.width=(100*Math.abs(x.coins)/top)+'%';fill.style.background=x.coins<0?'var(--g9-s2)':'var(--g9-s1)';track.append(fill);
+      row.append(mk('span',x.reason),track,mk('span',(x.coins>0?'+':'')+num(x.coins)));ul.append(row);}p1.append(ul,mk('small','Blue: coins earned. Orange: coins spent.','muted'));}
+  p2.append(mk('h4','Members, last 30 days'));const t2=mk('div',null,'g9Tiles');t2.append(tile('Members',num(m.total)),tile('New in 30 days',num(joined)),tile('Active today',num(m.days.at(-1)?.active)));p2.append(t2);
+  p2.append(mk('small','Total members','muted'));dayChart(p2,m.days,[{key:'total',label:'Members',color:'var(--g9-s1)'}],{label:'Total members over the last 30 days',height:170});
+  p2.append(mk('small','New members per day','muted'));dayChart(p2,m.days,[{key:'joined',label:'New members',color:'var(--g9-s1)'}],{type:'bar',label:'New members per day',height:150});
+  p2.append(mk('small','Members who chatted each day','muted'));dayChart(p2,m.days,[{key:'active',label:'Active',color:'var(--g9-s1)'}],{label:'Members who chatted each day',height:150});
+  host.append(btn('Refresh',()=>void chartsTab(host).catch(e=>host.append(mk('p',e.message)))));}
+// Scheduled switches and notices.
+const KIND_TEXT=(x,names)=>x.kind==='switch'?(x.on?'Turn on ':'Turn off ')+(names[x.feature]||x.feature):x.kind==='banner'?'Show notice: '+x.text+(x.chat?' (and post in chat)':''):'Remove the notice';
+const REPEAT={none:'Once',daily:'Every day',weekdays:'Every weekday',weekly:'Every week'};
+async function scheduleTab(host){const r=await p6('site-schedules');host.replaceChildren();
+  const list=mk('div',null,'gxPanel');list.append(mk('h4','Coming up'));
+  if(!r.schedules.length)list.append(mk('p','Nothing scheduled.','muted'));
+  const rows=mk('div',null,'g9Sched');for(const x of r.schedules){const row=mk('div',null,'g9SchedRow'),txt=mk('div');txt.append(mk('div',KIND_TEXT(x,r.features)),mk('small',new Date(x.at).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' · '+REPEAT[x.repeat]));
+    row.append(txt,btn('Cancel',async()=>{try{await p6('site-schedule-delete',{id:x.id});await scheduleTab(host);}catch(e){toast(e.message);}}));rows.append(row);}list.append(rows);
+  const add=mk('div',null,'gxPanel');add.append(mk('h4','Schedule a change'),mk('p','Goop makes the change at the time you pick, even if nobody is online. Times are in your time zone.','muted'));
+  const kind=document.createElement('select');for(const [v,l] of [['switch','Turn a part of Goop on or off'],['banner','Show a notice'],['banner-off','Remove the notice']])kind.add(new Option(l,v));
+  const feat=document.createElement('select');for(const [k,n] of Object.entries(r.features))feat.add(new Option(n,k));
+  const onoff=document.createElement('select');onoff.add(new Option('Turn off','off'));onoff.add(new Option('Turn on','on'));
+  const text=document.createElement('input');text.maxLength=240;text.placeholder='e.g. Movie night starts now in the watch party!';text.style.width='100%';
+  const tone=document.createElement('select');for(const [v,l] of [['info','Info (blue)'],['warn','Warning (orange)'],['down','Outage (red)']])tone.add(new Option(l,v));
+  const hours=document.createElement('select');for(const [v,l] of [[0,'Until removed'],[1,'For 1 hour'],[3,'For 3 hours'],[12,'For 12 hours'],[24,'For 1 day']])hours.add(new Option(l,v));hours.value='1';
+  const chat=document.createElement('label');chat.className='checkrow';const chatBox=document.createElement('input');chatBox.type='checkbox';chat.append(chatBox,' Also post it in chat');
+  const when=document.createElement('input');when.type='datetime-local';const soon=new Date(Date.now()+3600000);soon.setMinutes(0,0,0);when.value=new Date(soon-soon.getTimezoneOffset()*60000).toISOString().slice(0,16);when.setAttribute('aria-label','When');
+  const rep=document.createElement('select');for(const [v,l] of Object.entries(REPEAT))rep.add(new Option(l,v));
+  const swRow=mk('div',null,'gxRow');swRow.append(onoff,feat);const banRow=mk('div',null,'gxRow');banRow.append(tone,hours,chat);const banBox=mk('div',null,'gxPanel');banBox.append(text,banRow);
+  const sync=()=>{swRow.hidden=kind.value!=='switch';banBox.hidden=kind.value!=='banner';};kind.onchange=sync;sync();
+  const whenRow=mk('div',null,'gxRow');whenRow.append(when,rep);
+  add.append(kind,swRow,banBox,whenRow,btn('Schedule it',async()=>{const at=new Date(when.value).getTime();if(!at)return toast('Pick a date and time.');if(kind.value==='banner'&&!text.value.trim())return toast('Type the notice first.');
+    try{await p6('site-schedule',{kind:kind.value,at,repeat:rep.value,feature:feat.value,on:onoff.value==='on',text:text.value.trim(),tone:tone.value,hours:Number(hours.value),chat:chatBox.checked,tz:-new Date().getTimezoneOffset()});toast('Scheduled.');await scheduleTab(host);}catch(e){toast(e.message);}}));
+  host.append(list,add);}
+window.goopOwnerTabs=[['schedule','Scheduled changes',scheduleTab],['charts','Coins and members',chartsTab]];
+// The public 30-day uptime page (anyone can open it).
+window.goopUptime=async function(){const body=openDialog('Goop uptime');body.append(mk('p','Loading…','muted'));
+  try{const r=await site('uptime');body.replaceChildren();
+    body.append(mk('p','How often each part of Goop was working over the last 30 days. Goop checks every 5 minutes; a grey day means no checks yet.','muted'));
+    const key=mk('div',null,'g9UpKey');for(const [c,l] of [['var(--g9-good)','99.5% or more'],['var(--g9-warn)','95 to 99.5%'],['var(--g9-bad)','Under 95%'],['var(--g9-nodata)','No data']]){const s=mk('span',l);s.style.setProperty('--c',c);key.append(s);}
+    const wrap=mk('div',null,'g9Viz g9Up');const NAMES={gateway:'Chat, games and accounts',movies:'Movies',music:'Music',manga:'Manga'};
+    const cls=v=>v==null?'':v>=99.5?'good':v>=95?'warn':'bad',word=v=>v==null?'no data':v>=99.5?'working':v>=95?'some problems':'mostly down';
+    for(const k of ['gateway','movies','music','manga']){const row=mk('div',null,'g9UpRow'),head=mk('div',null,'g9UpHead'),v=r.overall[k];
+      const now=k==='gateway'?'Online now':r.now?.[k]==='ok'?'Working now':r.now?.[k]==='down'?'Having problems now':'Not used lately';
+      head.append(mk('span',NAMES[k]),mk('span',(v==null?'No data':v.toFixed(v===100?0:1)+'%')+' · '+now));
+      const cells=mk('div',null,'g9Cells');for(const d of r.days){const c=mk('i',null,cls(d[k]));c.tabIndex=0;const t=dayLabel(d.day)+': '+(d[k]==null?'no data':d[k]+'% ('+word(d[k])+')');c.title=t;c.setAttribute('aria-label',t);cells.append(c);}
+      row.append(head,cells);wrap.append(row);}
+    const ends=mk('div',null,'g9UpEnds');ends.append(mk('span',dayLabel(r.days[0].day)),mk('span','Today'));
+    body.append(key,wrap,ends,tableView(['Day','Chat and games','Movies','Music','Manga'],r.days.slice().reverse().map(d=>[dayLabel(d.day),...['gateway','movies','music','manga'].map(k=>d[k]==null?'–':d[k]+'%')])));
+  }catch(e){body.replaceChildren(mk('p','Could not load uptime: '+e.message,'muted'));}};
+(window.goopPaletteActions=window.goopPaletteActions||[]).push(['Goop uptime (last 30 days)',()=>void window.goopUptime()],['Owner: scheduled changes',()=>void window.goopOwnerTools('schedule')],['Owner: coin and member charts',()=>void window.goopOwnerTools('charts')]);
 
 // ---------- Spanish ----------
 const lang=()=>{try{return localStorage.getItem('goop-lang')||'en'}catch{return 'en'}};
@@ -19270,6 +19381,7 @@ css.textContent=base+'.duel{display:grid;justify-items:center;gap:10px}.duel .ro
  +'.mafia{width:min(100%,760px)}.mafiaRole{padding:8px 12px;border-radius:8px;background:rgba(127,127,127,.15);font-weight:700}.mafiaRole.mafia{background:rgba(220,38,38,.25)}.mafiaRole.doctor{background:rgba(37,99,235,.25)}'
  +'.mafiaPeople{display:flex;flex-wrap:wrap;gap:8px}.mafiaCard{display:grid;gap:4px;padding:8px 10px;border-radius:10px;border:1px solid rgba(127,127,127,.35);min-width:110px}.mafiaCard.out{opacity:.45;text-decoration:line-through}.mafiaCard.maf{border-color:#dc2626}'
  +'.mafiaLog{max-height:150px;overflow-y:auto;font-size:.92rem}.mafiaLog p{margin:3px 0}'
+ +'.md .mdSum{font-size:2.4rem;font-weight:800;letter-spacing:.02em;min-height:3rem}.md input{font-size:1.4rem;width:8ch}.mdBars{display:grid;gap:6px;width:min(100%,520px)}.mdRow{display:grid;grid-template-columns:minmax(80px,1fr) 2fr auto;gap:8px;align-items:center}.mdRow.me{font-weight:700}.mdTrack{height:10px;border-radius:5px;background:rgba(127,127,127,.2);overflow:hidden}.mdTrack span{display:block;height:100%;background:var(--accent,#2563eb);border-radius:5px;transition:width .3s}.mdAnswers{columns:2;font-size:.92rem}.hmTop{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.hmPic{width:120px;height:120px}.hmPart{color:#dc2626}.hmHint{font-style:italic}.hmMask{display:flex;gap:6px;flex-wrap:wrap}.hmMask span{display:inline-grid;place-items:center;width:34px;height:42px;border-bottom:3px solid currentColor;font-size:1.6rem;font-weight:800}.hmKeys{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:5px;width:min(100%,520px)}.hmKeys button{min-height:38px;font-weight:700}.hmKeys button.hit{background:rgba(22,163,74,.3)}.hmKeys button.miss{background:rgba(220,38,38,.25);text-decoration:line-through}.hmBanner{font-weight:700;padding:8px 12px;border-radius:8px;background:rgba(127,127,127,.15)}'
  +'.dcode{font-size:2rem;letter-spacing:.2em;font-weight:800}@media (max-width:420px){.dboard.c4 button{width:38px;height:38px}.dboard.ttt button{width:72px;height:72px}}';
 document.head.append(css);
 const GAMES={ttt:['Tic-Tac-Toe','','2 players'],c4:['Connect 4','','2 players'],chess:['Chess','','2 players'],checkers:['Checkers','','2 players'],
@@ -19277,9 +19389,9 @@ const GAMES={ttt:['Tic-Tac-Toe','','2 players'],c4:['Connect 4','','2 players'],
   cards:['Goop Cards','','2–4 players · match colours and symbols'],trivia:['Trivia night','','2–8 players · 10 questions'],typing:['Typing race','','2–8 players'],
   draw:['Draw and guess','','2–8 players · one draws, the others guess'],mafia:['Mafia','','4–10 players · find the hidden mafia'],
   reversi:['Reversi','','2 players · flip your opponent’s pieces'],words:['Word chain','','2–8 players · last letter starts the next word'],spy:['Spy words','','4–8 players · two teams, one-word clues'],
-  liars:['Liar’s dice','','2–6 players · bid or call liar'],golf:['Mini golf','','2–4 players · 9 holes'],pool:['8-ball pool','','2 players'],quiz:['Host a quiz','','Up to 30 players · your own questions']};
+  liars:['Liar’s dice','','2–6 players · bid or call liar'],maths:['Maths duel','','2–8 players · race through 15 sums'],hangman:['Hangman','','2–6 players · take turns guessing letters'],golf:['Mini golf','','2–4 players · 9 holes'],pool:['8-ball pool','','2 players'],quiz:['Host a quiz','','Up to 30 players · your own questions']};
 // Tiles in Built-in games that open a game directly.
-window.goopDuelTiles={'Online chess':'chess','Online checkers':'checkers','Battleship':'ships','Goop Cards':'cards','Trivia night':'trivia','Typing race':'typing','Mancala':'mancala','Dots and Boxes':'dots','Draw and guess':'draw','Mafia':'mafia','Reversi':'reversi','Word chain':'words','Spy words':'spy','Liar’s dice':'liars','Mini golf':'golf','8-ball pool':'pool','Host a quiz':'quiz'};
+window.goopDuelTiles={'Online chess':'chess','Online checkers':'checkers','Battleship':'ships','Goop Cards':'cards','Trivia night':'trivia','Typing race':'typing','Mancala':'mancala','Dots and Boxes':'dots','Draw and guess':'draw','Mafia':'mafia','Reversi':'reversi','Word chain':'words','Spy words':'spy','Liar’s dice':'liars','Mini golf':'golf','8-ball pool':'pool','Host a quiz':'quiz','Maths duel':'maths','Online Hangman':'hangman'};
 window.goopPrograms['game-duel']=function(root,signal){
   const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e;};
   const button=(l,f,c)=>{const b=el('button',l,c);b.type='button';b.onclick=f;return b;};
@@ -19347,10 +19459,12 @@ window.goopPrograms['game-duel']=function(root,signal){
   }
   function play(){
     clearInterval(timer);draw();
-    const fast=['trivia','typing','draw','mafia','words','quiz'].includes(state.game);
+    const fast=['trivia','typing','draw','mafia','words','quiz','maths','hangman'].includes(state.game);
     clearInterval(timer);timer=setInterval(async()=>{if(root.hidden||!me)return;try{const d=await call('/'+me.id+'?key='+me.key);
       // Draw and guess and Mafia update in place within a round, so a drawing or a half-typed message is not lost.
       if(d.game==='words'&&state.game==='words'&&d.seq===state.seq){state=d;live();return;}
+      // The maths duel updates in place while the race runs, so the answer box keeps its focus.
+      if(d.game==='maths'&&state.game==='maths'&&state.started&&d.started&&d.winner===null&&state.winner===null){state=d;live();return;}
       if(d.game===state.game&&(d.game==='draw'||d.game==='mafia')&&state.started&&d.started&&d.phase===state.phase&&d.winner===state.winner&&(d.round??d.day)===(state.round??state.day)){state=d;live();return;}
       // The typing race only rebuilds the screen when the race starts, ends or restarts, so the typing box keeps its text.
       if(d.game==='typing'&&state.started&&d.started&&d.text===state.text&&d.winner===state.winner){state=d;live();}
@@ -19621,6 +19735,60 @@ window.goopPrograms['game-duel']=function(root,signal){
     const n=k=>s.board.filter(v=>v===k).length;
     wrap.append(el('p',(s.players[0]||'')+' (dark) '+n(0)+' · '+(s.players[1]||'')+' (light) '+n(1)+(s.passed!==null&&s.passed!==undefined?' · '+s.players[s.passed]+' had no move and passed.':''),'hint'),b);return wrap;
   };
+  // ---- Maths duel ----
+  let mdDraft='';
+  RENDER.maths=s=>{
+    const wrap=el('div',null,'duel md'),clock=el('strong'),sum=el('div',null,'mdSum'),bars=el('div',null,'mdBars'),note=el('p',null,'hint');
+    const form=el('form',null,'row'),input=el('input');input.inputMode='numeric';input.autocomplete='off';input.maxLength=6;input.dataset.keep='maths';input.value=mdDraft;input.setAttribute('aria-label','Your answer');input.oninput=()=>{mdDraft=input.value;};
+    const go=el('button','Answer','primary');go.type='submit';form.append(input,go);
+    form.onsubmit=async e=>{e.preventDefault();const a=input.value.trim();if(!a)return;try{state=await call('/'+me.id+'/move',{key:me.key,answer:a});mdDraft='';input.value='';if(state.winner!==null){draw();return;}RENDER.mathsLive();input.focus();}catch(err){note.textContent=err.message;input.select();}};
+    wrap.append(el('p','Everyone gets the same 15 sums. Answer them all first to win. A wrong answer freezes you for a moment.','hint'),clock,sum,form,note,bars);
+    if(s.answers){const list=el('ol',null,'mdAnswers');list.append(...s.answers.map(t=>el('li',t)));wrap.append(el('p','The answers'),list);}
+    let stamp=Date.now();
+    RENDER.mathsLive=()=>{
+      const st=state;stamp=Date.now();const mine=st.pos[me.seat]||0,start=st.startsIn>0,finished=st.done[me.seat]!==null&&st.done[me.seat]!==undefined;
+      sum.textContent=start?'Get ready…':finished?'Done!':st.sum?st.sum+' = ?':'';
+      input.disabled=go.disabled=start||finished||st.winner!==null;
+      if(!start&&!finished&&st.winner===null&&document.activeElement!==input&&wrap.isConnected)input.focus();
+      note.textContent=st.waitFor>0?'Not quite. Try again in a moment.':finished?'You finished in '+(st.done[me.seat]/1000).toFixed(1)+'s.':'';
+      bars.replaceChildren(...st.players.map((p,i)=>{const row=el('div',null,'mdRow'+(i===me.seat?' me':'')),track=el('div',null,'mdTrack'),fill=el('span');fill.style.width=(100*(st.pos[i]||0)/st.total)+'%';track.append(fill);
+        row.append(el('span',p+(i===me.seat?' (you)':'')),track,el('span',(st.pos[i]||0)+'/'+st.total+(st.done[i]!=null?' · '+(st.done[i]/1000).toFixed(1)+'s':'')));return row;}));
+    };
+    const tickClock=()=>{const st=state;if(st.game!=='maths')return;const gone=Date.now()-stamp;
+      clock.textContent=st.winner!==null?'':st.startsIn-gone>0?'Starting in '+Math.ceil((st.startsIn-gone)/1000)+'…':'Time left: '+Math.max(0,Math.ceil((st.left-gone)/1000))+'s';
+      if(st.startsIn>0&&st.startsIn-gone<=0&&input.disabled&&st.winner===null){st.startsIn=0;st.left-=gone;stamp=Date.now();st.sum=st.sum||'';RENDER.mathsLive();}};
+    RENDER.mathsLive();tickClock();
+    clearInterval(RENDER.mathsTimer);RENDER.mathsTimer=setInterval(()=>{if(!wrap.isConnected){clearInterval(RENDER.mathsTimer);return;}tickClock();},250);
+    return wrap;
+  };
+  // ---- Hangman ----
+  let hmDraft='';
+  RENDER.hangman=s=>{
+    const wrap=el('div',null,'duel hm'),mine=s.turn===me.seat&&s.winner===null&&s.phase==='guess',clock=el('strong');
+    const people=el('div',null,'ldPeople');people.append(...s.players.map((p,i)=>el('span',p+(i===me.seat?' (you)':'')+': '+(s.points[i]||0)+' pts',(s.turn===i&&s.phase==='guess'&&s.winner===null)?'now':'')));
+    const NS='http://www.w3.org/2000/svg',pic=document.createElementNS(NS,'svg');pic.setAttribute('viewBox','0 0 120 120');pic.setAttribute('class','hmPic');pic.setAttribute('role','img');pic.setAttribute('aria-label',s.lives+' of '+s.maxLives+' lives left');
+    const lost=s.maxLives-s.lives;
+    // Gallows, then one part of a little goo blob per wrong guess.
+    const parts=[['line','10,112,70,112'],['line','25,112,25,10'],['line','25,10,80,10'],['line','80,10,80,24'],['circle','80,36,12'],['line','80,48,80,78'],['line','80,56,64,68'],['line','80,56,96,68'],['line','80,78,68,98'],['line','80,78,92,98']];
+    parts.forEach(([t,v],i)=>{if(i>=4&&i-4>=lost)return;const n=document.createElementNS(NS,t),a=v.split(',');if(t==='line'){n.setAttribute('x1',a[0]);n.setAttribute('y1',a[1]);n.setAttribute('x2',a[2]);n.setAttribute('y2',a[3]);}else{n.setAttribute('cx',a[0]);n.setAttribute('cy',a[1]);n.setAttribute('r',a[2]);n.setAttribute('fill','none');}n.setAttribute('stroke','currentColor');n.setAttribute('stroke-width','4');n.setAttribute('stroke-linecap','round');if(i>=4)n.setAttribute('class','hmPart');pic.append(n);});
+    // 7 lives: head, body, two arms, two legs and a last chance.
+    const mask=el('div',null,'hmMask');mask.append(...s.mask.map(c=>el('span',c==='_'?'':c,c==='_'?'blank':'')));
+    const top=el('div',null,'hmTop');const side=el('div');side.append(el('p','Word '+s.round+' of '+s.of+' · '+s.length+' letters'),el('p','Clue: '+s.hint,'hmHint'),el('p',s.lives+(s.lives===1?' life':' lives')+' left'+(s.wrong.length?' · Missed: '+s.wrong.join(' '):'')),clock);top.append(pic,side);
+    const keys=el('div',null,'hmKeys');
+    for(const L of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){const used=s.guessed.includes(L);const b=button(L,mine&&!used?()=>void send({letter:L}):null,used?(s.wrong.includes(L)?'miss':'hit'):'');b.disabled=!mine||used;keys.append(b);}
+    wrap.append(el('p','Take turns guessing letters. Each right letter scores points and you go again. Solve the whole word for a bonus. 3 words; most points wins.','hint'),people,top,mask);
+    if(s.phase==='reveal')wrap.append(el('p',s.solvedBy!==null&&s.solvedBy!==undefined?s.players[s.solvedBy]+' got it! Next word coming…':'Out of lives! The word was '+s.mask.join('')+'. Next word coming…','hmBanner'));
+    if(s.phase==='guess'&&s.winner===null){
+      wrap.append(keys);
+      const f=el('form',null,'row'),w=el('input');w.maxLength=12;w.placeholder=mine?'Know it? Type the whole word':'Wait for your turn';w.autocomplete='off';w.dataset.keep='hangman';w.value=hmDraft;w.disabled=!mine;w.oninput=()=>{hmDraft=w.value;};
+      const go=el('button','Solve');go.type='submit';go.disabled=!mine;f.append(w,go);f.onsubmit=e=>{e.preventDefault();const t=w.value.trim();if(!t)return;hmDraft='';void send({solve:t});};wrap.append(f);
+      if(mine){const onKey=e=>{if(!wrap.isConnected){document.removeEventListener('keydown',onKey);return;}if(e.target.closest?.('input,textarea,select'))return;const L=(e.key||'').toUpperCase();if(/^[A-Z]$/.test(L)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!s.guessed.includes(L)&&state===s){document.removeEventListener('keydown',onKey);void send({letter:L});}};document.addEventListener('keydown',onKey);}
+    }
+    const log=el('div',null,'mafiaLog');log.append(...s.log.slice().reverse().map(t=>el('p',t)));wrap.append(log);
+    const stamp=Date.now();const tick=()=>{if(state!==s)return;const secs=Math.max(0,Math.ceil((s.left-(Date.now()-stamp))/1000));clock.textContent=s.winner!==null||s.phase!=='guess'?'':(mine?'Your turn: ':s.players[s.turn]+' is guessing: ')+secs+'s';};
+    tick();clearInterval(RENDER.hangTimer);RENDER.hangTimer=setInterval(()=>{if(!wrap.isConnected){clearInterval(RENDER.hangTimer);return;}tick();},250);
+    return wrap;
+  };
   // ---- Word chain ----
   let wcDraft='';
   RENDER.words=s=>{
@@ -19750,7 +19918,7 @@ window.goopPrograms['game-duel']=function(root,signal){
     return wrap;
   };
   // Live updates that must not rebuild the screen (the typing box keeps focus).
-  function live(){if(state.game==='words'&&RENDER.wordsLive){RENDER.wordsLive();return;}if(state.game==='typing'&&RENDER.typingLive)RENDER.typingLive();else if(state.game==='draw'&&RENDER.drawLive)RENDER.drawLive();else if(state.game==='mafia'&&RENDER.mafiaLive)RENDER.mafiaLive();}
+  function live(){if(state.game==='words'&&RENDER.wordsLive){RENDER.wordsLive();return;}if(state.game==='maths'&&RENDER.mathsLive){RENDER.mathsLive();return;}if(state.game==='typing'&&RENDER.typingLive)RENDER.typingLive();else if(state.game==='draw'&&RENDER.drawLive)RENDER.drawLive();else if(state.game==='mafia'&&RENDER.mafiaLive)RENDER.mafiaLive();}
   function pickColor(i){
     info.replaceChildren('Pick a colour: ');
     for(const [c,n] of [['r','Red'],['y','Yellow'],['g','Green'],['b','Blue']])info.append(button(n,()=>void send({card:i,color:c}),'card '+c));
